@@ -63,7 +63,8 @@ public class SprintEndpoints : IEndpoint
             var r = await db.Requirements.Include(r => r.Epic).FirstOrDefaultAsync(r => r.Id == requirementId);
             if (s is null || r is null) return Results.NotFound();
             if (s.State == SprintState.Completed) return ClosedSprint();
-            if (r.Epic!.ProjectId != s.ProjectId) return Support.Invalid("requirementId", "Requirement belongs to another project.");
+            // A requirement of another project looks the same as a missing one (no existence leak).
+            if (r.Epic!.ProjectId != s.ProjectId) return Results.NotFound();
             r.SprintId = s.Id;
             await db.SaveChangesAsync();
             return Results.NoContent();

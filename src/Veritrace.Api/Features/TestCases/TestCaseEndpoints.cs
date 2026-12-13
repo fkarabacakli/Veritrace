@@ -90,7 +90,8 @@ public class TestCaseEndpoints : IEndpoint
             var t = await db.TestCases.Include(t => t.Requirements).FirstOrDefaultAsync(t => t.Id == id);
             var r = await db.Requirements.Include(r => r.Epic).FirstOrDefaultAsync(r => r.Id == requirementId);
             if (t is null || r is null) return Results.NotFound();
-            if (r.Epic!.ProjectId != t.ProjectId) return Support.Invalid("requirementId", "Requirement belongs to another project.");
+            // A requirement of another project looks the same as a missing one (no existence leak).
+            if (r.Epic!.ProjectId != t.ProjectId) return Results.NotFound();
             if (t.Requirements.All(x => x.Id != r.Id)) { t.Requirements.Add(r); await db.SaveChangesAsync(); }
             return Results.NoContent();
         }).Require(Resource.TestCase, Perm.WriteTests);

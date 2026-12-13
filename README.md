@@ -58,6 +58,7 @@ The app applies pending EF Core migrations at start, so an empty database gets t
 | `PORT` | listen port, default 8080 |
 | `DATABASE_URL` | `postgres://user:pass@host:port/db` or an Npgsql connection string |
 | `DEMO_PASSWORD` | optional; creates the demo users and sample project (see Demo data) |
+| `AUTH_RATE_LIMIT` | optional; sign-in and register attempts per minute per IP, default 20 |
 | `JWT_SECRET` | signing key for session tokens (32+ random characters). If unset, a random key is used and everyone is signed out on restart |
 
 No secrets are stored in the repo.
@@ -74,6 +75,12 @@ dotnet tool run dotnet-ef migrations add <Name> --project src/Veritrace.Api --ou
 ```bash
 dotnet test
 ```
+Unit tests (status rules, permissions, passwords, tokens, migrations) always run.
+The API tests run the real app against PostgreSQL and are skipped unless `TEST_DATABASE_URL` is set to a server you may create databases on (each run creates and drops its own):
+```bash
+TEST_DATABASE_URL=postgres://postgres:dev@localhost:5432/postgres dotnet test
+```
+They cover every required feature end to end (projects, epics, requirements, tests, sprints, runs, derived status, board, history), login, roles and the read-only rules. CI runs them against a Postgres service.
 
 ## Docker
 ```bash

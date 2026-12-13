@@ -45,12 +45,14 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
 builder.Services.AddAuthorization(o =>
     o.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
 
+// Sign-in and register attempts per minute and IP (AUTH_RATE_LIMIT overrides the default of 20).
+var authLimit = int.TryParse(Environment.GetEnvironmentVariable("AUTH_RATE_LIMIT"), out var n) && n > 0 ? n : 20;
 builder.Services.AddRateLimiter(o =>
 {
     o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
     o.AddPolicy("auth", ctx => RateLimitPartition.GetFixedWindowLimiter(
         ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-        _ => new FixedWindowRateLimiterOptions { PermitLimit = 20, Window = TimeSpan.FromMinutes(1) }));
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = authLimit, Window = TimeSpan.FromMinutes(1) }));
 });
 
 // Behind the platform's TLS proxy: trust X-Forwarded-* so cookies get the Secure flag.
@@ -62,6 +64,7 @@ builder.Services.Configure<ForwardedHeadersOptions>(o =>
 });
 
 builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter()));
+builder.Services.AddSingleton(new Veritrace.Api.Features.Auth.DemoOptions(!string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("DEMO_PASSWORD"))));
 builder.Services.AddEndpoints();
 
 var app = builder.Build();

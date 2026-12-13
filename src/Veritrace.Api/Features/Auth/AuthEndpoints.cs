@@ -10,6 +10,9 @@ public record RegisterInput(string? Name, string? Email, string? Password);
 public record LoginInput(string? Email, string? Password);
 public record UserDto(Guid Id, string Name, string Email);
 public record DemoLoginInput(string? Email);
+
+/// <summary>Demo mode, decided once at start-up from DEMO_PASSWORD.</summary>
+public record DemoOptions(bool Enabled);
 public record DemoAccount(string Role, string Email, string Description);
 
 public class AuthEndpoints : IEndpoint
@@ -47,9 +50,9 @@ public class AuthEndpoints : IEndpoint
 
         // One-click sign-in for the demo users. Only exists when demo data is enabled (DEMO_PASSWORD set).
         // No password travels to the browser: the server signs the session itself, and only for the three demo emails.
-        g.MapGet("demo", async (AppDbContext db) =>
+        g.MapGet("demo", async (AppDbContext db, DemoOptions demo) =>
         {
-            if (!DemoEnabled || !await db.Users.AnyAsync(u => u.Email == DemoSeed.ManagerEmail)) return Results.Ok(new { enabled = false, accounts = Array.Empty<DemoAccount>() });
+            if (!demo.Enabled || !await db.Users.AnyAsync(u => u.Email == DemoSeed.ManagerEmail)) return Results.Ok(new { enabled = false, accounts = Array.Empty<DemoAccount>() });
             return Results.Ok(new
             {
                 enabled = true,
@@ -62,10 +65,10 @@ public class AuthEndpoints : IEndpoint
             });
         }).AllowAnonymous();
 
-        g.MapPost("demo-login", async (AppDbContext db, TokenService tokens, HttpContext http, DemoLoginInput input) =>
+        g.MapPost("demo-login", async (AppDbContext db, TokenService tokens, HttpContext http, DemoOptions demo, DemoLoginInput input) =>
         {
             var email = input.Email?.Trim().ToLowerInvariant();
-            if (!DemoEnabled || email is null || !DemoSeed.Emails.Contains(email)) return Results.NotFound();
+            if (!demo.Enabled || email is null || !DemoSeed.Emails.Contains(email)) return Results.NotFound();
             var user = await db.Users.FirstOrDefaultAsync(u => u.Email == email);
             if (user is null) return Results.NotFound();
             SetCookie(http, tokens, user);
@@ -85,8 +88,6 @@ public class AuthEndpoints : IEndpoint
             return u is null ? Results.Unauthorized() : Results.Ok(u);
         });
     }
-
-    static bool DemoEnabled => !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("DEMO_PASSWORD"));
 
     static string? NormalizeEmail(string? raw)
     {
