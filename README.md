@@ -50,7 +50,7 @@ export DATABASE_URL=postgres://postgres:dev@localhost:5432/veritrace
 dotnet run --project src/Veritrace.Api        # API on :8080
 cd web && npm ci && npm run dev               # UI on :5173, proxies /api
 ```
-Tables are created on first start.
+The app applies pending EF Core migrations at start, so an empty database gets the full schema.
 
 ## Configuration (environment variables only)
 | Variable | Meaning |
@@ -61,6 +61,14 @@ Tables are created on first start.
 | `JWT_SECRET` | signing key for session tokens (32+ random characters). If unset, a random key is used and everyone is signed out on restart |
 
 No secrets are stored in the repo.
+
+## Database changes
+Schema changes go through migrations (`src/Veritrace.Api/Migrations`). After changing the model:
+```bash
+dotnet tool restore
+dotnet tool run dotnet-ef migrations add <Name> --project src/Veritrace.Api --output-dir Migrations
+```
+`MigrationTests` fails when the model has changes that no migration covers.
 
 ## Tests
 ```bash

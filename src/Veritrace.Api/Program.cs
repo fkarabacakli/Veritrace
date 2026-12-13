@@ -70,7 +70,8 @@ if (!string.IsNullOrWhiteSpace(databaseUrl))
 {
     using var scope = app.Services.CreateScope();
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-    db.Database.EnsureCreated();
+    // Applies pending migrations (creates the schema on an empty database).
+    db.Database.Migrate();
 
     // Optional demo users and data, only when DEMO_PASSWORD is set.
     var demoPassword = Environment.GetEnvironmentVariable("DEMO_PASSWORD");
