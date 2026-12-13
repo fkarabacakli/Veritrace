@@ -32,16 +32,16 @@ export default function BoardPage() {
         actions={<span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground" aria-live="polite"><Radio className="size-3.5 animate-pulse text-brand" />Live</span>} />
       <div className="mb-6 max-w-xl"><SummaryBar s={data.summary} /></div>
 
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className="grid gap-4 md:min-h-[calc(100vh-15rem)] md:grid-cols-3">
         {COLUMNS.map(c => {
           const items = data.requirements.filter(r => r.status === c.key)
           return (
-            <section key={c.key} aria-label={c.title} className="flex min-h-48 flex-col rounded-lg bg-muted/50 p-2">
+            <section key={c.key} aria-label={c.title} className="flex min-h-48 flex-col rounded-lg border border-dashed border-transparent bg-muted/50 p-2">
               <h2 className="flex items-center gap-2 px-2 py-1.5 text-sm font-medium">
                 <c.icon className={cn('size-4', c.tone)} />{c.title}<span className="ml-auto text-xs text-muted-foreground tabular">{items.length}</span>
               </h2>
               <div className="mt-1 grid gap-2">
-                {items.length === 0 && <p className="px-2 py-3 text-xs text-muted-foreground">None</p>}
+                {items.length === 0 && <p className="rounded-md border border-dashed px-3 py-6 text-center text-xs text-muted-foreground">{c.key === 'Verified' ? 'Nothing verified yet' : c.key === 'Failed' ? 'No failures' : 'Every requirement has results'}</p>}
                 {items.map(r => (
                   <Link key={r.id} to={`${base}/requirements/${r.id}`}
                     className="group rounded-md border bg-card p-3 shadow-xs transition-colors hover:border-foreground/20 focus-visible:ring-2 focus-visible:ring-ring">

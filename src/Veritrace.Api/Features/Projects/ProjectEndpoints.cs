@@ -14,17 +14,36 @@ public class ProjectEndpoints : IEndpoint
     {
         var g = app.MapGroup("/api/projects");
 
-        // Only projects the caller is a member of.
+        // Only projects the caller is a member of, with enough numbers for a project card.
         g.MapGet("", async (AppDbContext db, HttpContext http, bool? includeArchived) =>
         {
             var userId = http.User.Id();
-            return await db.ProjectMembers.Where(m => m.UserId == userId)
+            var rows = await db.ProjectMembers.Where(m => m.UserId == userId)
                 .Join(db.Projects, m => m.ProjectId, p => p.Id, (m, p) => new { m.Role, p })
                 .Where(x => includeArchived == true || !x.p.IsArchived)
                 .OrderByDescending(x => x.p.CreatedAt)
-                .Select(x => new ProjectDto(x.p.Id, x.p.Name, x.p.Description, x.p.IsArchived, x.p.CreatedAt,
-                    x.p.Epics.Count, x.p.Epics.SelectMany(e => e.Requirements).Count(), x.Role))
+                .Select(x => new
+                {
+                    x.p.Id, x.p.Name, x.p.Description, x.p.IsArchived, x.p.CreatedAt, x.Role,
+                    EpicCount = x.p.Epics.Count,
+                    TestCount = db.TestCases.Count(t => t.ProjectId == x.p.Id),
+                    MemberCount = db.ProjectMembers.Count(pm => pm.ProjectId == x.p.Id),
+                    ActiveSprint = db.Sprints.Where(s => s.ProjectId == x.p.Id && s.State == SprintState.Active)
+                        .OrderBy(s => s.StartDate).Select(s => s.Name).FirstOrDefault(),
+                })
                 .ToListAsync();
+
+            // Derived status per project (small data: one query for all requirements of these projects).
+            var ids = rows.Select(r => r.Id).ToList();
+            var reqs = await db.Requirements.Where(r => ids.Contains(r.Epic!.ProjectId)).Include(r => r.Epic).WithTestGraph().ToListAsync();
+            var byProject = reqs.GroupBy(r => r.Epic!.ProjectId).ToDictionary(g => g.Key, g => StatusRules.ForSprint(g.Select(StatusRules.ForRequirement)));
+
+            return rows.Select(r => new
+            {
+                r.Id, r.Name, r.Description, r.IsArchived, r.CreatedAt, r.Role, r.EpicCount, r.TestCount, r.MemberCount, r.ActiveSprint,
+                RequirementCount = byProject.TryGetValue(r.Id, out var sum) ? sum.Total : 0,
+                Summary = byProject.GetValueOrDefault(r.Id) ?? new SprintSummary(0, 0, 0, 0),
+            });
         });
 
         g.MapGet("{id:guid}", async (AppDbContext db, HttpContext http, Guid id) =>
