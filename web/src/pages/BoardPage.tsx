@@ -22,7 +22,7 @@ export default function BoardPage() {
 
   return (
     <>
-      <div className="crumbs"><Link to="/">Projects</Link> / <Link to={`/projects/${projectId}`}>{project.name}</Link></div>
+      <div className="crumbs"><Link to={`/projects/${projectId}/sprints`}>← Sprints</Link></div>
       <div className="title-row"><h1>{data.sprint.name}</h1><Badge value={data.sprint.state} /></div>
       <p className="muted" aria-live="polite">Live board. Updates every few seconds.</p>
       <SummaryBar s={data.summary} />

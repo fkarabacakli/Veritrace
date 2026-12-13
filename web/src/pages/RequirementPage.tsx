@@ -41,7 +41,7 @@ export default function RequirementPage() {
 
   return (
     <>
-      <div className="crumbs"><Link to="/">Projects</Link> / <Link to={`/projects/${projectId}`}>{project.name}</Link></div>
+      <div className="crumbs"><Link to={`/projects/${projectId}/requirements`}>← Requirements</Link></div>
       <div className="title-row"><h1>{r.title}</h1><Badge value={r.status} /></div>
       <p className="muted">Epic: {r.epicName}. {why}</p>
 
@@ -89,7 +89,7 @@ export default function RequirementPage() {
               ? <button className="btn primary" disabled={!title.trim()}>Save changes</button>
               : <span className="muted">Your role ({project.role}) can read this requirement but not edit it.</span>}
             {editReq && <ConfirmButton label="Delete requirement" confirmLabel="Delete" onConfirm={async () => {
-              if (await run(() => api(`/requirements/${r.id}`, 'DELETE'))) navigate(`/projects/${projectId}`)
+              if (await run(() => api(`/requirements/${r.id}`, 'DELETE'))) navigate(`/projects/${projectId}/requirements`)
             }} />}
           </div>
         </form>

@@ -17,8 +17,10 @@ public class MemberEndpoints : IEndpoint
 
         app.MapGet(path, async (AppDbContext db, Guid projectId) =>
             await db.ProjectMembers.Where(m => m.ProjectId == projectId)
-                .Join(db.Users, m => m.UserId, u => u.Id, (m, u) => new MemberDto(u.Id, u.Name, u.Email, m.Role))
-                .OrderBy(m => m.Name).ToListAsync())
+                .Join(db.Users, m => m.UserId, u => u.Id, (m, u) => new { u.Id, u.Name, u.Email, m.Role })
+                .OrderBy(x => x.Name)
+                .Select(x => new MemberDto(x.Id, x.Name, x.Email, x.Role))
+                .ToListAsync())
             .Require(Resource.Project, Perm.Read, "projectId");
 
         app.MapPost(path, async (AppDbContext db, Guid projectId, MemberInput input) =>

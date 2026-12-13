@@ -1,7 +1,8 @@
-import { Link, Outlet, Route, Routes } from 'react-router-dom'
+import { Link, Navigate, Outlet, Route, Routes, useMatch } from 'react-router-dom'
 import { RequireAuth, useAuth } from './auth'
 import Projects from './pages/Projects'
-import ProjectPage from './pages/ProjectPage'
+import ProjectLayout from './pages/ProjectLayout'
+import { HistoryPage, MembersPage, RequirementsPage, SprintsPage } from './pages/ProjectTabs'
 import RequirementPage from './pages/RequirementPage'
 import TestPage from './pages/TestPage'
 import BoardPage from './pages/BoardPage'
@@ -12,6 +13,7 @@ import { Logo } from './ui'
 
 function Shell() {
   const { user, logout } = useAuth()
+  const inProject = useMatch('/projects/:projectId/*') !== null
   return (
     <>
       <header className="top">
@@ -22,7 +24,7 @@ function Shell() {
           <button className="btn" onClick={logout}>Sign out</button>
         </div>
       </header>
-      <main><Outlet /></main>
+      <main className={inProject ? 'wide' : undefined}><Outlet /></main>
     </>
   )
 }
@@ -34,10 +36,16 @@ export default function App() {
       <Route path="/register" element={<Register />} />
       <Route element={<RequireAuth><Shell /></RequireAuth>}>
         <Route path="/" element={<Projects />} />
-        <Route path="/projects/:projectId" element={<ProjectPage />} />
-        <Route path="/projects/:projectId/requirements/:requirementId" element={<RequirementPage />} />
-        <Route path="/projects/:projectId/requirements/:requirementId/tests/:testId" element={<TestPage />} />
-        <Route path="/projects/:projectId/sprints/:sprintId" element={<BoardPage />} />
+        <Route path="/projects/:projectId" element={<ProjectLayout />}>
+          <Route index element={<Navigate to="requirements" replace />} />
+          <Route path="requirements" element={<RequirementsPage />} />
+          <Route path="requirements/:requirementId" element={<RequirementPage />} />
+          <Route path="requirements/:requirementId/tests/:testId" element={<TestPage />} />
+          <Route path="sprints" element={<SprintsPage />} />
+          <Route path="sprints/:sprintId" element={<BoardPage />} />
+          <Route path="history" element={<HistoryPage />} />
+          <Route path="members" element={<MembersPage />} />
+        </Route>
         <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>

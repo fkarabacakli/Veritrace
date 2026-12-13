@@ -48,9 +48,7 @@ export default function TestPage() {
 
   return (
     <>
-      <div className="crumbs">
-        <Link to="/">Projects</Link> / <Link to={`/projects/${projectId}`}>{project.name}</Link> / <Link to={`/projects/${projectId}/requirements/${requirementId}`}>Requirement</Link>
-      </div>
+      <div className="crumbs"><Link to={`/projects/${projectId}/requirements/${requirementId}`}>← Requirement</Link></div>
       <div className="title-row"><h1>{test.data.title}</h1><Badge value={test.data.status} /></div>
 
       <Section title="Run this test">

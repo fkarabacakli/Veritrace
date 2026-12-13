@@ -1,61 +1,28 @@
 import { useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
-import { api, PRIORITIES, type Epic, type Member, type Priority, type Requirement, type ReqStatus, type Role, type Sprint, type SprintState } from '../api'
-import { useApi, useProject } from '../hooks'
+import { Link, useOutletContext } from 'react-router-dom'
+import { api, PRIORITIES, type Epic, type Member, type Priority, type Project, type Requirement, type ReqStatus, type Role, type Sprint, type SprintState } from '../api'
+import { useApi } from '../hooks'
 import { can, ROLE_HELP } from '../permissions'
 import { Badge, ConfirmButton, EmptyState, ErrorNote, Field, InlineEdit, PrioritySelect, Section, Skeleton, SummaryBar, plural, useAction } from '../ui'
-import NotFound from './NotFound'
 
-type Tab = 'requirements' | 'sprints' | 'history' | 'members'
-const TABS: { key: Tab; label: string }[] = [
-  { key: 'requirements', label: 'Requirements' }, { key: 'sprints', label: 'Sprints' },
-  { key: 'history', label: 'History' }, { key: 'members', label: 'Members' },
-]
+export interface ProjectCtx { project: Project; reload: () => void; reloadSprints: () => void }
+const useCtx = () => useOutletContext<ProjectCtx>()
 
-export default function ProjectPage() {
-  const { projectId } = useParams()
-  const { data: project, error, reload } = useProject(projectId)
-  const [tab, setTab] = useState<Tab>('requirements')
-  const { error: actionError, run } = useAction()
-  const [renaming, setRenaming] = useState(false)
-  const [name, setName] = useState('')
-  if (error) return <NotFound />
-  if (!project) return <Skeleton rows={4} />
-  const role = project.role
-
-  return (
-    <>
-      <div className="crumbs"><Link to="/">Projects</Link></div>
-      <div className="title-row">
-        {renaming ? (
-          <form className="row tight" onSubmit={async e => {
-            e.preventDefault()
-            if (name.trim() && await run(() => api(`/projects/${project.id}`, 'PUT', { name: name.trim(), description: project.description }))) { setRenaming(false); reload() }
-          }}>
-            <input autoFocus aria-label="Project name" value={name} onChange={e => setName(e.target.value)} onKeyDown={e => e.key === 'Escape' && setRenaming(false)} />
-            <button className="btn primary" disabled={!name.trim()}>Save</button>
-            <button type="button" className="btn ghost" onClick={() => setRenaming(false)}>Cancel</button>
-          </form>
-        ) : (
-          <>
-            <h1>{project.name}</h1><Badge value={role} />{project.isArchived && <Badge value="Planned" />}
-            {can(role, 'ManageProject') && <button className="btn ghost" onClick={() => { setName(project.name); setRenaming(true) }}>Rename</button>}
-          </>
-        )}
-      </div>
-      {project.description && <p className="muted">{project.description}</p>}
-      <ErrorNote error={actionError} />
-      {project.isArchived && <div className="banner">This project is archived. Restore it from the project list to keep working.</div>}
-
-      <div className="tabs" role="tablist">
-        {TABS.map(t => <button key={t.key} role="tab" aria-selected={tab === t.key} onClick={() => setTab(t.key)}>{t.label}</button>)}
-      </div>
-      {tab === 'requirements' && <RequirementsTab projectId={project.id} role={role} onChange={reload} />}
-      {tab === 'sprints' && <SprintsTab projectId={project.id} role={role} />}
-      {tab === 'history' && <HistoryTab projectId={project.id} />}
-      {tab === 'members' && <MembersTab projectId={project.id} role={role} />}
-    </>
-  )
+export function RequirementsPage() {
+  const { project, reload } = useCtx()
+  return <><h1>Requirements</h1><RequirementsTab projectId={project.id} role={project.role} onChange={reload} /></>
+}
+export function SprintsPage() {
+  const { project, reloadSprints } = useCtx()
+  return <><h1>Sprints</h1><SprintsTab projectId={project.id} role={project.role} onChange={reloadSprints} /></>
+}
+export function HistoryPage() {
+  const { project } = useCtx()
+  return <><h1>History</h1><HistoryTab projectId={project.id} /></>
+}
+export function MembersPage() {
+  const { project } = useCtx()
+  return <><h1>Members</h1><MembersTab projectId={project.id} role={project.role} /></>
 }
 
 function RequirementsTab({ projectId, role, onChange }: { projectId: string; role: Role; onChange: () => void }) {
@@ -109,7 +76,7 @@ function RequirementsTab({ projectId, role, onChange }: { projectId: string; rol
         </Section>
       )}
 
-      <Section title="Requirements" actions={canReq && <button className="btn" aria-expanded={showNew} onClick={() => setShowNew(!showNew)}>{showNew ? 'Close form' : 'New requirement'}</button>}>
+      <Section title="All requirements" actions={canReq && <button className="btn" aria-expanded={showNew} onClick={() => setShowNew(!showNew)}>{showNew ? 'Close form' : 'New requirement'}</button>}>
         <div className="row">
           <input aria-label="Search title" placeholder="Search title…" value={q} onChange={e => setQ(e.target.value)} />
           <select aria-label="Filter by epic" value={epicId} onChange={e => setEpicId(e.target.value)}>
@@ -174,7 +141,7 @@ function RequirementsTab({ projectId, role, onChange }: { projectId: string; rol
   )
 }
 
-function SprintsTab({ projectId, role }: { projectId: string; role: Role }) {
+function SprintsTab({ projectId, role, onChange }: { projectId: string; role: Role; onChange: () => void }) {
   const sprints = useApi<Sprint[]>(`/projects/${projectId}/sprints`)
   const reqs = useApi<Requirement[]>(`/projects/${projectId}/requirements`)
   const { error, run } = useAction()
@@ -183,7 +150,7 @@ function SprintsTab({ projectId, role }: { projectId: string; role: Role }) {
   const [end, setEnd] = useState('')
   const [showNew, setShowNew] = useState(false)
   const canSprints = can(role, 'ManageSprints')
-  const refresh = () => { sprints.reload(); reqs.reload() }
+  const refresh = () => { sprints.reload(); reqs.reload(); onChange() }
 
   return (
     <>
@@ -302,7 +269,7 @@ function MembersTab({ projectId, role }: { projectId: string; role: Role }) {
           <p className="muted" style={{ marginTop: 8 }}>{ROLE_HELP[newRole]}.</p>
         </Section>
       )}
-      <Section title="Members">
+      <Section title="People with access">
         <ErrorNote error={error ?? members.error} />
         {!members.data && <Skeleton rows={2} />}
         {members.data && (
