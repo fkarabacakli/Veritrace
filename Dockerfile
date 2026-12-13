@@ -15,6 +15,8 @@ COPY --from=web /src/Veritrace.Api/wwwroot src/Veritrace.Api/wwwroot
 RUN dotnet publish src/Veritrace.Api/Veritrace.Api.csproj -c Release -o /out --no-restore
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0.16-alpine3.24
+# Pull Alpine security fixes newer than the base image (image scan blocks on HIGH CVEs).
+RUN apk upgrade --no-cache
 WORKDIR /app
 COPY --from=build /out .
 ENV PORT=8080
