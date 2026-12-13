@@ -145,7 +145,13 @@ public class TestCaseEndpoints : IEndpoint
         {
             var existing = s.Id is { } sid ? t.Steps.FirstOrDefault(x => x.Id == sid) : null;
             if (existing is null)
-                t.Steps.Add(new TestStep { Order = order, Action = s.Action!.Trim(), Expected = s.Expected?.Trim() ?? "" });
+            {
+                // New ids are preset, so EF would treat a step added to a tracked test as existing (UPDATE, 0 rows).
+                // Marking it Added explicitly makes it an INSERT.
+                var step = new TestStep { TestCaseId = t.Id, Order = order, Action = s.Action!.Trim(), Expected = s.Expected?.Trim() ?? "" };
+                if (db.Entry(t).State == EntityState.Detached) t.Steps.Add(step);
+                else db.TestSteps.Add(step);
+            }
             else { existing.Order = order; existing.Action = s.Action!.Trim(); existing.Expected = s.Expected?.Trim() ?? ""; }
             order++;
         }
