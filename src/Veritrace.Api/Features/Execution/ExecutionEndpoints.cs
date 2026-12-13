@@ -46,7 +46,8 @@ public class ExecutionEndpoints : IEndpoint
                 RunNumber = ordered.First(o => o.Run.Id == r.Id).Number,
                 ExecutedBy = r.ExecutedByUserId is { } uid ? names.GetValueOrDefault(uid) : null,
                 Status = StatusRules.ForTest(tc.Steps.Select(s => r.Results.FirstOrDefault(x => x.TestStepId == s.Id)?.Outcome ?? StepOutcome.NotRun)),
-                Results = r.Results.Select(x => new { x.TestStepId, x.Outcome, x.Note })
+                // In step order, so the response is stable.
+                Results = r.Results.OrderBy(x => tc.Steps.FirstOrDefault(st => st.Id == x.TestStepId)?.Order ?? int.MaxValue).Select(x => new { x.TestStepId, x.Outcome, x.Note })
             }));
         }).Require(Resource.TestCase, Perm.Read);
 
