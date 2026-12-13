@@ -1,0 +1,59 @@
+# Veritrace
+
+Tracks requirements, sprints and tests, and shows live status.
+Epic → requirement → test case → step → result. When QA records a result, the requirement and the sprint board update.
+
+## Roles in the workflow
+- **Manager / PM:** creates the project and epics, opens sprints, adds requirements to sprints.
+- **Business analyst:** writes requirements and acceptance criteria.
+- **QA analyst:** writes test cases and steps, runs them, records results.
+
+## Status rules
+| If | Then |
+|---|---|
+| any step of a test failed | test failed |
+| all steps passed | test passed |
+| all tests of a requirement passed | requirement verified |
+| any test of a requirement failed | requirement failed |
+| some tests not run | requirement waiting for tests |
+
+The test status comes from the **latest run**. The rules live in `src/Veritrace.Api/Domain/StatusRules.cs` and are covered by `tests/Veritrace.Tests`.
+
+## Stack
+- .NET 10, ASP.NET Core Minimal API, vertical slices (`Features/<Area>/`), EF Core + PostgreSQL
+- React + TypeScript (Vite) in `web/`, served by the API as static files (one service)
+
+## Run locally
+```bash
+docker run -d --name pg -p 5432:5432 -e POSTGRES_PASSWORD=dev -e POSTGRES_DB=veritrace postgres:17-alpine
+export DATABASE_URL=postgres://postgres:dev@localhost:5432/veritrace
+dotnet run --project src/Veritrace.Api        # API on :8080
+cd web && npm ci && npm run dev               # UI on :5173, proxies /api
+```
+Tables are created on first start.
+
+## Configuration (environment variables only)
+| Variable | Meaning |
+|---|---|
+| `PORT` | listen port, default 8080 |
+| `DATABASE_URL` | `postgres://user:pass@host:port/db` or an Npgsql connection string |
+
+No secrets are stored in the repo.
+
+## Tests
+```bash
+dotnet test
+```
+
+## Docker
+```bash
+docker build -t veritrace .
+docker run -p 8080:8080 -e DATABASE_URL=... veritrace
+```
+Multi-stage build, pinned base images, non-root user (65532), `HEALTHCHECK` on `/healthz`. `/readyz` also checks the database.
+
+## CI
+`.github/workflows/ci.yml`: build, tests, vulnerable-package check, frontend build and `npm audit`, secret scan (gitleaks).
+
+## AI use
+See [AI-LOG.md](AI-LOG.md).

@@ -1,0 +1,44 @@
+export type Priority = 'Low' | 'Medium' | 'High' | 'Critical'
+export type ReqStatus = 'WaitingForTests' | 'Verified' | 'Failed'
+export type TestStatus = 'NotRun' | 'Passed' | 'Failed'
+export type Outcome = 'NotRun' | 'Passed' | 'Failed'
+export type SprintState = 'Planned' | 'Active' | 'Completed'
+
+export interface Project { id: string; name: string; description: string; isArchived: boolean; epicCount: number; requirementCount: number }
+export interface Epic { id: string; projectId: string; name: string; description: string; priority: Priority; requirementCount: number }
+export interface Requirement {
+  id: string; epicId: string; epicName: string; sprintId: string | null; title: string; description: string
+  acceptanceCriteria: string; priority: Priority; status: ReqStatus; testCount: number
+}
+export interface Summary { total: number; verified: number; failed: number; waiting: number }
+export interface Sprint { id: string; name: string; startDate: string | null; endDate: string | null; state: SprintState; summary: Summary }
+export interface TestRow { id: string; title: string; status: TestStatus; stepCount: number }
+export interface Step { id?: string; order?: number; action: string; expected: string }
+
+export class ApiError extends Error {
+  constructor(public status: number, message: string) { super(message) }
+}
+
+export async function api<T = void>(path: string, method = 'GET', body?: unknown): Promise<T> {
+  const res = await fetch('/api' + path, {
+    method,
+    headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  })
+  if (!res.ok) {
+    let msg = res.statusText
+    try {
+      const j = await res.json()
+      msg = j.errors ? Object.values(j.errors).flat().join(' ') : j.title ?? msg
+    } catch { /* no body */ }
+    throw new ApiError(res.status, msg)
+  }
+  if (res.status === 204) return undefined as T
+  return res.json()
+}
+
+export const PRIORITIES: Priority[] = ['Low', 'Medium', 'High', 'Critical']
+export const STATUS_LABEL: Record<string, string> = {
+  WaitingForTests: 'Waiting for tests', Verified: 'Verified', Failed: 'Failed',
+  NotRun: 'Not run', Passed: 'Passed',
+}

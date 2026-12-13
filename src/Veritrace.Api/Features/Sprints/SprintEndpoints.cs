@@ -1,0 +1,85 @@
+using Microsoft.EntityFrameworkCore;
+using Veritrace.Api.Common;
+using Veritrace.Api.Domain;
+
+namespace Veritrace.Api.Features.Sprints;
+
+public record SprintInput(string? Name, DateOnly? StartDate, DateOnly? EndDate, SprintState? State);
+
+public class SprintEndpoints : IEndpoint
+{
+    public void Map(IEndpointRouteBuilder app)
+    {
+        app.MapGet("/api/projects/{projectId:guid}/sprints", async (AppDbContext db, Guid projectId) =>
+        {
+            var sprints = await db.Sprints.Where(s => s.ProjectId == projectId)
+                .Include(s => s.Requirements).ThenInclude(r => r.TestCases).ThenInclude(t => t.Steps)
+                .Include(s => s.Requirements).ThenInclude(r => r.TestCases).ThenInclude(t => t.Runs).ThenInclude(r => r.Results)
+                .AsSplitQuery().OrderBy(s => s.StartDate).ThenBy(s => s.Name).ToListAsync();
+            return sprints.Select(s => new
+            {
+                s.Id, s.Name, s.StartDate, s.EndDate, s.State,
+                Summary = StatusRules.ForSprint(s.Requirements.Select(StatusRules.ForRequirement))
+            });
+        });
+
+        app.MapPost("/api/projects/{projectId:guid}/sprints", async (AppDbContext db, Guid projectId, SprintInput input) =>
+        {
+            if (string.IsNullOrWhiteSpace(input.Name)) return Support.Invalid("name", "Name is required.");
+            if (!await db.Projects.AnyAsync(p => p.Id == projectId)) return Results.NotFound();
+            var s = new Sprint { ProjectId = projectId, Name = input.Name.Trim(), StartDate = input.StartDate, EndDate = input.EndDate };
+            db.Sprints.Add(s);
+            await db.SaveChangesAsync();
+            return Results.Created($"/api/sprints/{s.Id}", new { s.Id, s.Name, s.State });
+        });
+
+        app.MapPut("/api/sprints/{id:guid}", async (AppDbContext db, Guid id, SprintInput input) =>
+        {
+            if (string.IsNullOrWhiteSpace(input.Name)) return Support.Invalid("name", "Name is required.");
+            var s = await db.Sprints.FindAsync(id);
+            if (s is null) return Results.NotFound();
+            s.Name = input.Name.Trim();
+            s.StartDate = input.StartDate;
+            s.EndDate = input.EndDate;
+            if (input.State is { } st) s.State = st;
+            await db.SaveChangesAsync();
+            return Results.NoContent();
+        });
+
+        // A requirement may only join a sprint of its own project.
+        app.MapPost("/api/sprints/{id:guid}/requirements/{requirementId:guid}", async (AppDbContext db, Guid id, Guid requirementId) =>
+        {
+            var s = await db.Sprints.FindAsync(id);
+            var r = await db.Requirements.Include(r => r.Epic).FirstOrDefaultAsync(r => r.Id == requirementId);
+            if (s is null || r is null) return Results.NotFound();
+            if (r.Epic!.ProjectId != s.ProjectId) return Support.Invalid("requirementId", "Requirement belongs to another project.");
+            r.SprintId = s.Id;
+            await db.SaveChangesAsync();
+            return Results.NoContent();
+        });
+
+        app.MapDelete("/api/sprints/{id:guid}/requirements/{requirementId:guid}", async (AppDbContext db, Guid id, Guid requirementId) =>
+        {
+            var r = await db.Requirements.FirstOrDefaultAsync(r => r.Id == requirementId && r.SprintId == id);
+            if (r is null) return Results.NotFound();
+            r.SprintId = null;
+            await db.SaveChangesAsync();
+            return Results.NoContent();
+        });
+
+        // Board: live status, derived from the latest results every time it is read.
+        app.MapGet("/api/sprints/{id:guid}/board", async (AppDbContext db, Guid id) =>
+        {
+            var s = await db.Sprints.FindAsync(id);
+            if (s is null) return Results.NotFound();
+            var reqs = await db.Requirements.Include(r => r.Epic).Where(r => r.SprintId == id).WithTestGraph().ToListAsync();
+            var dtos = reqs.Select(r => r.ToDto()).ToList();
+            return Results.Ok(new
+            {
+                Sprint = new { s.Id, s.Name, s.State, s.StartDate, s.EndDate },
+                Summary = StatusRules.ForSprint(dtos.Select(d => d.Status)),
+                Requirements = dtos
+            });
+        });
+    }
+}

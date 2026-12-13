@@ -1,0 +1,89 @@
+namespace Veritrace.Api.Domain;
+
+public enum Priority { Low, Medium, High, Critical }
+public enum SprintState { Planned, Active, Completed }
+public enum StepOutcome { NotRun, Passed, Failed }
+public enum TestStatus { NotRun, Passed, Failed }
+public enum RequirementStatus { WaitingForTests, Verified, Failed }
+
+public class Project
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public required string Name { get; set; }
+    public string Description { get; set; } = "";
+    public bool IsArchived { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public List<Epic> Epics { get; set; } = [];
+    public List<Sprint> Sprints { get; set; } = [];
+}
+
+public class Epic
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid ProjectId { get; set; }
+    public required string Name { get; set; }
+    public string Description { get; set; } = "";
+    public Priority Priority { get; set; } = Priority.Medium;
+    public List<Requirement> Requirements { get; set; } = [];
+}
+
+public class Requirement
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid EpicId { get; set; }
+    public Guid? SprintId { get; set; }
+    public required string Title { get; set; }
+    public string Description { get; set; } = "";
+    public string AcceptanceCriteria { get; set; } = "";
+    public Priority Priority { get; set; } = Priority.Medium;
+    public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
+    public Epic? Epic { get; set; }
+    public List<TestCase> TestCases { get; set; } = [];
+}
+
+public class Sprint
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid ProjectId { get; set; }
+    public required string Name { get; set; }
+    public DateOnly? StartDate { get; set; }
+    public DateOnly? EndDate { get; set; }
+    public SprintState State { get; set; } = SprintState.Planned;
+    public List<Requirement> Requirements { get; set; } = [];
+}
+
+public class TestCase
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid RequirementId { get; set; }
+    public required string Title { get; set; }
+    public string Description { get; set; } = "";
+    public List<TestStep> Steps { get; set; } = [];
+    public List<TestRun> Runs { get; set; } = [];
+}
+
+public class TestStep
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid TestCaseId { get; set; }
+    public int Order { get; set; }
+    public required string Action { get; set; }
+    public string Expected { get; set; } = "";
+}
+
+public class TestRun
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid TestCaseId { get; set; }
+    public DateTime ExecutedAt { get; set; } = DateTime.UtcNow;
+    public List<StepResult> Results { get; set; } = [];
+}
+
+public class StepResult
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid TestRunId { get; set; }
+    public Guid TestStepId { get; set; }
+    public StepOutcome Outcome { get; set; }
+    public string Note { get; set; } = "";
+}

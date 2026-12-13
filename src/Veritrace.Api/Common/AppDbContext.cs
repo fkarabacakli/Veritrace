@@ -1,7 +1,34 @@
 using Microsoft.EntityFrameworkCore;
+using Veritrace.Api.Domain;
 
 namespace Veritrace.Api.Common;
 
 public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
 {
+    public DbSet<Project> Projects => Set<Project>();
+    public DbSet<Epic> Epics => Set<Epic>();
+    public DbSet<Requirement> Requirements => Set<Requirement>();
+    public DbSet<Sprint> Sprints => Set<Sprint>();
+    public DbSet<TestCase> TestCases => Set<TestCase>();
+    public DbSet<TestStep> TestSteps => Set<TestStep>();
+    public DbSet<TestRun> TestRuns => Set<TestRun>();
+    public DbSet<StepResult> StepResults => Set<StepResult>();
+
+    protected override void OnModelCreating(ModelBuilder b)
+    {
+        b.Entity<Epic>().HasOne<Project>().WithMany(p => p.Epics).HasForeignKey(e => e.ProjectId).OnDelete(DeleteBehavior.Cascade);
+        b.Entity<Sprint>().HasOne<Project>().WithMany(p => p.Sprints).HasForeignKey(s => s.ProjectId).OnDelete(DeleteBehavior.Cascade);
+        b.Entity<Requirement>().HasOne(r => r.Epic).WithMany(e => e.Requirements).HasForeignKey(r => r.EpicId).OnDelete(DeleteBehavior.Cascade);
+        b.Entity<Requirement>().HasOne<Sprint>().WithMany(s => s.Requirements).HasForeignKey(r => r.SprintId).OnDelete(DeleteBehavior.SetNull);
+        b.Entity<TestCase>().HasOne<Requirement>().WithMany(r => r.TestCases).HasForeignKey(t => t.RequirementId).OnDelete(DeleteBehavior.Cascade);
+        b.Entity<TestStep>().HasOne<TestCase>().WithMany(t => t.Steps).HasForeignKey(s => s.TestCaseId).OnDelete(DeleteBehavior.Cascade);
+        b.Entity<TestRun>().HasOne<TestCase>().WithMany(t => t.Runs).HasForeignKey(r => r.TestCaseId).OnDelete(DeleteBehavior.Cascade);
+        b.Entity<StepResult>().HasOne<TestRun>().WithMany(r => r.Results).HasForeignKey(s => s.TestRunId).OnDelete(DeleteBehavior.Cascade);
+        b.Entity<StepResult>().HasOne<TestStep>().WithMany().HasForeignKey(s => s.TestStepId).OnDelete(DeleteBehavior.Cascade);
+
+        b.Entity<Epic>().Property(e => e.Priority).HasConversion<string>();
+        b.Entity<Requirement>().Property(e => e.Priority).HasConversion<string>();
+        b.Entity<Sprint>().Property(e => e.State).HasConversion<string>();
+        b.Entity<StepResult>().Property(e => e.Outcome).HasConversion<string>();
+    }
 }

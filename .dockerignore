@@ -3,6 +3,8 @@
 .local.env
 **/bin
 **/obj
+**/node_modules
+src/Veritrace.Api/wwwroot
 tests
 *.md
 .vibehub/samples/

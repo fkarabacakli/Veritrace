@@ -4,3 +4,5 @@ obj/
 .local.env
 .vs/
 *.user
+node_modules/
+src/Veritrace.Api/wwwroot/
