@@ -1,7 +1,8 @@
 import { Link, useParams } from 'react-router-dom'
 import { type Requirement, type Summary } from '../api'
-import { useApi } from '../hooks'
-import { Badge, SummaryBar } from '../ui'
+import { useApi, useProject } from '../hooks'
+import { Badge, Skeleton, SummaryBar } from '../ui'
+import NotFound from './NotFound'
 
 interface Board { sprint: { id: string; name: string; state: string }; summary: Summary; requirements: Requirement[] }
 
@@ -13,29 +14,32 @@ const COLUMNS = [
 
 export default function BoardPage() {
   const { projectId, sprintId } = useParams()
-  // Polls every 3s so results entered elsewhere show up without a reload.
+  const { data: project } = useProject(projectId)
+  // Polls every 3 s so results recorded elsewhere appear without a reload.
   const { data, error } = useApi<Board>(`/sprints/${sprintId}/board`, 3000)
-  if (error) return <p className="error">{error}</p>
-  if (!data) return <p className="muted">Loading…</p>
+  if (error) return <NotFound />
+  if (!data || !project) return <Skeleton rows={4} />
 
   return (
     <>
-      <Link to={`/projects/${projectId}`}>← Back to project</Link>
-      <h1>{data.sprint.name} <Badge value={data.sprint.state} /></h1>
+      <div className="crumbs"><Link to="/">Projects</Link> / <Link to={`/projects/${projectId}`}>{project.name}</Link></div>
+      <div className="title-row"><h1>{data.sprint.name}</h1><Badge value={data.sprint.state} /></div>
+      <p className="muted" aria-live="polite">Live board. Updates every few seconds.</p>
       <SummaryBar s={data.summary} />
-      <div className="cols" style={{ marginTop: 16 }}>
+      <div className="cols">
         {COLUMNS.map(c => {
           const items = data.requirements.filter(r => r.status === c.key)
           return (
-            <div className="col" key={c.key}>
+            <section className="col" key={c.key} aria-label={c.title}>
               <h3><Badge value={c.key} /> <span className="muted">{items.length}</span></h3>
+              {items.length === 0 && <p className="muted">None</p>}
               {items.map(r => (
                 <div className="tile" key={r.id}>
                   <Link to={`/projects/${projectId}/requirements/${r.id}`}>{r.title}</Link>
                   <div className="muted">{r.epicName} · {r.testCount} tests</div>
                 </div>
               ))}
-            </div>
+            </section>
           )
         })}
       </div>

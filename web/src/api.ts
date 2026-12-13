@@ -4,7 +4,10 @@ export type TestStatus = 'NotRun' | 'Passed' | 'Failed'
 export type Outcome = 'NotRun' | 'Passed' | 'Failed'
 export type SprintState = 'Planned' | 'Active' | 'Completed'
 
-export interface Project { id: string; name: string; description: string; isArchived: boolean; epicCount: number; requirementCount: number }
+export type Role = 'Manager' | 'Analyst' | 'QA'
+export interface User { id: string; name: string; email: string }
+export interface Member { userId: string; name: string; email: string; role: Role }
+export interface Project { id: string; name: string; description: string; isArchived: boolean; epicCount: number; requirementCount: number; role: Role }
 export interface Epic { id: string; projectId: string; name: string; description: string; priority: Priority; requirementCount: number }
 export interface Requirement {
   id: string; epicId: string; epicName: string; sprintId: string | null; title: string; description: string
@@ -26,6 +29,9 @@ export async function api<T = void>(path: string, method = 'GET', body?: unknown
     body: body === undefined ? undefined : JSON.stringify(body),
   })
   if (!res.ok) {
+    // A 401 outside the sign-in forms means the session ended: let the app show the sign-in page.
+    if (res.status === 401 && !path.startsWith('/auth/login') && !path.startsWith('/auth/register'))
+      window.dispatchEvent(new Event('veritrace:unauthorized'))
     let msg = res.statusText
     try {
       const j = await res.json()
