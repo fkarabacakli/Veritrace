@@ -12,13 +12,13 @@ export interface Project { id: string; name: string; description: string; isArch
 export interface ProjectCard extends Project { testCount: number; memberCount: number; activeSprint: { id: string; name: string } | null; lastRunAt: string | null; summary: Summary; createdAt: string }
 export interface Epic { id: string; projectId: string; name: string; description: string; priority: Priority; requirementCount: number }
 export interface Requirement {
-  id: string; epicId: string; epicName: string; sprintId: string | null; title: string; description: string
+  id: string; number: number; epicId: string; epicName: string; sprintId: string | null; title: string; description: string
   acceptanceCriteria: string; priority: Priority; status: ReqStatus; testCount: number
 }
 export interface Summary { total: number; verified: number; failed: number; waiting: number }
 export interface Sprint { id: string; name: string; goal: string; startDate: string | null; endDate: string | null; state: SprintState; summary: Summary }
-export interface ReqRef { id: string; title: string }
-export interface TestRow { id: string; title: string; status: TestStatus; stepCount: number; requirements?: ReqRef[] }
+export interface ReqRef { id: string; number: number; title: string }
+export interface TestRow { id: string; number: number; title: string; status: TestStatus; stepCount: number; requirements?: ReqRef[] }
 export interface Step { id?: string; order?: number; action: string; expected: string }
 
 export class ApiError extends Error {
@@ -51,3 +51,6 @@ export const STATUS_LABEL: Record<string, string> = {
   WaitingForTests: 'Waiting for tests', Verified: 'Verified', Failed: 'Failed',
   NotRun: 'Not run', Passed: 'Passed',
 }
+
+export const reqKey = (n: number) => `REQ-${n}`
+export const testKey = (n: number) => `TEST-${n}`

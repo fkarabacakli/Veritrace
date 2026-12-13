@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate, useOutletContext, useParams } from 'react-router-dom'
 import { ArrowDown, ArrowUp, Check, Minus, Plus, Trash2, X } from 'lucide-react'
 import { toast } from 'sonner'
-import { api, STATUS_LABEL, type Outcome, type ReqRef, type Requirement, type Step, type TestStatus } from '../api'
+import { api, reqKey, STATUS_LABEL, testKey, type Outcome, type ReqRef, type Requirement, type Step, type TestStatus } from '../api'
 import { useApi } from '../hooks'
 import { can, readOnlyReason, writeRole } from '../permissions'
 import { cn } from '../lib/utils'
@@ -10,11 +10,11 @@ import { Button } from '../components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card'
 import { Input, Select } from '../components/ui/input'
 import { Table, TBody, TD, TH, THead, TR } from '../components/ui/table'
-import { Badge, ConfirmButton, EmptyState, ErrorNote, Field, PageHeader, Skeleton, useAction } from '../ui'
+import { Badge, ConfirmButton, EmptyState, ErrorNote, Field, Key, PageHeader, Skeleton, useAction } from '../ui'
 import type { ProjectCtx } from './ProjectTabs'
 import NotFound from './NotFound'
 
-interface TestDetail { id: string; title: string; description: string; status: TestStatus; requirements: ReqRef[]; steps: (Step & { id: string })[] }
+interface TestDetail { id: string; number: number; title: string; description: string; status: TestStatus; requirements: ReqRef[]; steps: (Step & { id: string })[] }
 interface Run { id: string; executedAt: string; status: TestStatus; results: { testStepId: string; outcome: Outcome; note: string }[] }
 
 const OUTCOMES: { value: Outcome; label: string; icon: typeof Check; on: string }[] = [
@@ -73,7 +73,7 @@ export default function TestPage() {
 
   return (
     <>
-      <PageHeader back={{ to: `${base}/tests`, label: 'Tests' }} title={t.title} badges={<Badge value={t.status} />}
+      <PageHeader back={{ to: `${base}/tests`, label: 'Tests' }} title={<><Key className="mr-2 text-base">{testKey(t.number)}</Key>{t.title}</>} badges={<Badge value={t.status} />}
         actions={editable && (
           <ConfirmButton label="Delete test" title="Delete this test?" description="Its steps and run history are deleted too." confirmLabel="Delete test"
             trigger={<Button variant="outline"><Trash2 />Delete</Button>}
@@ -87,7 +87,7 @@ export default function TestPage() {
             {t.requirements.length === 0 && <span className="text-sm text-warning">Not linked to any requirement yet. Its result will not count anywhere until it is.</span>}
             {t.requirements.map(r => (
               <span key={r.id} className="inline-flex items-center gap-1 rounded-md border bg-muted/40 py-0.5 pl-2 pr-0.5 text-sm">
-                <Link to={`${base}/requirements/${r.id}`} className="hover:underline underline-offset-4">{r.title}</Link>
+                <Link to={`${base}/requirements/${r.id}`} className="hover:underline underline-offset-4"><Key className="mr-1.5">{reqKey(r.number)}</Key>{r.title}</Link>
                 {editable
                   ? <button className="grid size-5 place-items-center rounded text-muted-foreground hover:bg-danger-soft hover:text-danger" aria-label={`Unlink ${r.title}`}
                       onClick={async () => { await run(() => api(`/tests/${testId}/requirements/${r.id}`, 'DELETE')); test.reload() }}><X className="size-3.5" /></button>
@@ -99,7 +99,7 @@ export default function TestPage() {
                 if (e.target.value) { await run(() => api(`/tests/${testId}/requirements/${e.target.value}`, 'POST')); test.reload() }
               }}>
                 <option value="">{!projectReqs.data ? 'Loading…' : linkable.length === 0 ? 'All requirements linked' : '+ Link requirement…'}</option>
-                {linkable.map(r => <option key={r.id} value={r.id}>{r.title}</option>)}
+                {linkable.map(r => <option key={r.id} value={r.id}>{reqKey(r.number)} {r.title}</option>)}
               </Select>
             )}
           </CardContent>

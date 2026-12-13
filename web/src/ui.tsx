@@ -181,3 +181,8 @@ export function Stat({ label, value, tone }: { label: string; value: ReactNode; 
     </div>
   )
 }
+
+/** Short identifier such as REQ-12. Monospace because it is an identifier, not decoration. */
+export function Key({ children, className }: { children: ReactNode; className?: string }) {
+  return <span className={cn('shrink-0 font-mono text-xs text-muted-foreground tabular', className)}>{children}</span>
+}

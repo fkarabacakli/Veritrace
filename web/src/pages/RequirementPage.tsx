@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate, useOutletContext, useParams } from 'react-router-dom'
 import { Copy, FlaskConical, Link2Off, MoreHorizontal, Pencil, Plus, Timer, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
-import { api, type Priority, type Requirement, type TestRow } from '../api'
+import { api, reqKey, testKey, type Priority, type Requirement, type TestRow } from '../api'
 import { useApi } from '../hooks'
 import { can, readOnlyReason, writeRole } from '../permissions'
 import { Button } from '../components/ui/button'
@@ -11,7 +11,7 @@ import { Dialog, DialogContent, DialogFooter, DialogTrigger } from '../component
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '../components/ui/dropdown-menu'
 import { Input, Select, Textarea } from '../components/ui/input'
 import { Table, TBody, TD, TH, THead, TR } from '../components/ui/table'
-import { Badge, EmptyState, ErrorNote, Field, PageHeader, PriorityLabel, PrioritySelect, Skeleton, plural, useAction } from '../ui'
+import { Badge, EmptyState, ErrorNote, Field, Key, PageHeader, PriorityLabel, PrioritySelect, Skeleton, plural, useAction } from '../ui'
 import type { ProjectCtx } from './ProjectTabs'
 import NotFound from './NotFound'
 
@@ -44,7 +44,7 @@ export default function RequirementPage() {
 
   return (
     <>
-      <PageHeader back={{ to: `${base}/requirements`, label: 'Requirements' }} title={r.title} badges={<Badge value={r.status} />}
+      <PageHeader back={{ to: `${base}/requirements`, label: 'Requirements' }} title={<><Key className="mr-2 text-base">{reqKey(r.number)}</Key>{r.title}</>} badges={<Badge value={r.status} />}
         description={why}
         actions={editReq && (
           <>
@@ -91,7 +91,7 @@ export default function RequirementPage() {
                   if (e.target.value) { await run(() => api(`/tests/${e.target.value}/requirements/${r.id}`, 'POST')); refresh(); toast.success('Test linked') }
                 }}>
                   <option value="">{allTests.data && linkable.length === 0 ? 'All tests linked' : 'Link existing test…'}</option>
-                  {linkable.map(t => <option key={t.id} value={t.id}>{t.title}</option>)}
+                  {linkable.map(t => <option key={t.id} value={t.id}>{testKey(t.number)} {t.title}</option>)}
                 </Select>
                 <NewTest requirementId={r.id} onCreated={id => { refresh(); navigate(`${base}/tests/${id}`) }} />
               </div>
@@ -102,10 +102,11 @@ export default function RequirementPage() {
             ? <CardContent><EmptyState icon={FlaskConical} title="No tests yet" className="border-0 py-6">{editTests ? 'Create a test or link an existing one.' : 'QA adds tests.'}</EmptyState></CardContent>
             : (
               <Table>
-                <THead><TR className="hover:bg-transparent"><TH>Test</TH><TH className="hidden text-right sm:table-cell">Steps</TH><TH>Status</TH>{editTests && <TH className="w-10" />}</TR></THead>
+                <THead><TR className="hover:bg-transparent"><TH className="w-24">Key</TH><TH>Test</TH><TH className="hidden text-right sm:table-cell">Steps</TH><TH>Status</TH>{editTests && <TH className="w-10" />}</TR></THead>
                 <TBody>
                   {data.tests.map(t => (
                     <TR key={t.id}>
+                      <TD><Key>{testKey(t.number)}</Key></TD>
                       <TD><Link to={`${base}/tests/${t.id}`} className="font-medium hover:underline underline-offset-4">{t.title}</Link></TD>
                       <TD className="hidden text-right text-muted-foreground sm:table-cell tabular">{t.stepCount}</TD>
                       <TD><Badge value={t.status} /></TD>

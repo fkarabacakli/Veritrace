@@ -1,9 +1,9 @@
 import { Link, useOutletContext, useParams } from 'react-router-dom'
 import { CircleCheck, CircleDashed, CircleX, Radio } from 'lucide-react'
-import { type Requirement, type Summary } from '../api'
+import { reqKey, type Requirement, type Summary } from '../api'
 import { useApi } from '../hooks'
 import { cn } from '../lib/utils'
-import { Badge, PageHeader, PriorityLabel, Skeleton, SummaryBar, plural } from '../ui'
+import { Badge, Key, PageHeader, PriorityLabel, Skeleton, SummaryBar, plural } from '../ui'
 import type { ProjectCtx } from './ProjectTabs'
 import NotFound from './NotFound'
 
@@ -45,7 +45,8 @@ export default function BoardPage() {
                 {items.map(r => (
                   <Link key={r.id} to={`${base}/requirements/${r.id}`}
                     className="group rounded-md border bg-card p-3 shadow-xs transition-colors hover:border-foreground/20 focus-visible:ring-2 focus-visible:ring-ring">
-                    <div className="text-sm font-medium leading-snug group-hover:underline underline-offset-4">{r.title}</div>
+                    <Key>{reqKey(r.number)}</Key>
+                    <div className="mt-0.5 text-sm font-medium leading-snug group-hover:underline underline-offset-4">{r.title}</div>
                     <div className="mt-2 flex items-center justify-between gap-2 text-xs text-muted-foreground">
                       <span className="truncate">{r.epicName}</span>
                       <span className="shrink-0 tabular">{plural(r.testCount, 'test')}</span>

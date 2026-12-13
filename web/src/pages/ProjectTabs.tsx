@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import { Link, useOutletContext } from 'react-router-dom'
-import { ArrowUpRight, FlaskConical, History as HistoryIcon, ListChecks, MoreHorizontal, Pencil, Plus, Search, Timer, Trash2, UserPlus, Users, X } from 'lucide-react'
-import { api, PRIORITIES, type Epic, type Member, type Priority, type Project, type Requirement, type ReqStatus, type Role, type Sprint, type SprintState, type Summary, type TestRow } from '../api'
+import { Link, useOutletContext, useSearchParams } from 'react-router-dom'
+import { ArrowDown, ArrowUp, ArrowUpDown, ArrowUpRight, CheckCircle2, FlaskConical, FolderKanban, History as HistoryIcon, ListChecks, MoreHorizontal, Pencil, Play, Plus, RotateCcw, Search, Timer, Trash2, Undo2, UserPlus, Users, X } from 'lucide-react'
+import { toast } from 'sonner'
+import { api, PRIORITIES, reqKey, testKey, type Epic, type Member, type Priority, type Project, type Requirement, type ReqStatus, type Role, type Sprint, type SprintState, type Summary, type TestRow } from '../api'
 import { useApi } from '../hooks'
 import { useAuth } from '../auth'
 import { can, ROLE_HELP, writeRole } from '../permissions'
@@ -11,7 +12,7 @@ import { Dialog, DialogContent, DialogFooter, DialogTrigger } from '../component
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '../components/ui/dropdown-menu'
 import { Input, Select, Textarea } from '../components/ui/input'
 import { Table, TBody, TD, TH, THead, TR } from '../components/ui/table'
-import { Badge, ConfirmButton, EmptyState, ErrorNote, Field, PageHeader, PriorityLabel, PrioritySelect, Skeleton, Stat, SummaryBar, plural, useAction } from '../ui'
+import { Badge, ConfirmButton, EmptyState, ErrorNote, Field, Key, PageHeader, PriorityLabel, PrioritySelect, Skeleton, Stat, SummaryBar, plural, useAction } from '../ui'
 
 export interface ProjectCtx { project: Project; sprints: Sprint[] | null; reload: () => void; reloadSprints: () => void }
 const useCtx = () => useOutletContext<ProjectCtx>()
@@ -26,7 +27,7 @@ interface Dashboard {
   tests: { total: number; passed: number; failed: number; notRun: number }
   gaps: { requirementsWithoutTests: number; testsWithoutRequirements: number }
   activeSprints: { id: string; name: string; state: string; goal: string; endDate: string | null; summary: Summary }[]
-  recent: { id: string; executedAt: string; testCaseId: string; testTitle: string; executedBy: string | null; failed: number; passed: number }[]
+  recent: { id: string; executedAt: string; testCaseId: string; testNumber: number; testTitle: string; executedBy: string | null; failed: number; passed: number }[]
 }
 
 export function OverviewPage() {
@@ -103,7 +104,7 @@ export function OverviewPage() {
                 <TBody>
                   {d.recent.map(r => (
                     <TR key={r.id}>
-                      <TD><Link to={`${base}/tests/${r.testCaseId}`} className="font-medium hover:underline underline-offset-4">{r.testTitle}</Link></TD>
+                      <TD><Link to={`${base}/tests/${r.testCaseId}`} className="font-medium hover:underline underline-offset-4"><Key className="mr-2">{testKey(r.testNumber)}</Key>{r.testTitle}</Link></TD>
                       <TD><Badge value={r.failed > 0 ? 'Failed' : 'Passed'} /></TD>
                       <TD className="hidden text-muted-foreground sm:table-cell">{r.executedBy ?? '—'}</TD>
                       <TD className="text-right text-muted-foreground tabular">{fmtDate(r.executedAt)}</TD>
@@ -144,77 +145,180 @@ function RenameProject({ project, onDone }: { project: Project; onDone: () => vo
 
 /* -------------------------------------------------------------- Requirements */
 
-export function RequirementsPage() {
-  const { project, reload } = useCtx()
-  const role = writeRole(project)
-  const [epicId, setEpicId] = useState('')
-  const [status, setStatus] = useState('')
-  const [priority, setPriority] = useState('')
-  const [q, setQ] = useState('')
-  const params = new URLSearchParams()
-  if (epicId) params.set('epicId', epicId)
-  if (status) params.set('status', status)
-  if (priority) params.set('priority', priority)
-  if (q.trim()) params.set('q', q.trim())
+type SortKey = 'key' | 'title' | 'priority' | 'status'
+const STATUS_ORDER: Record<string, number> = { Failed: 0, WaitingForTests: 1, Verified: 2 }
 
+export function RequirementsPage() {
+  const { project, sprints, reload } = useCtx()
+  const role = writeRole(project)
+  // Filters live in the URL: shareable, and Back restores them.
+  const [params, setParams] = useSearchParams()
+  const epicId = params.get('epic') ?? ''
+  const status = params.get('status') ?? ''
+  const priority = params.get('priority') ?? ''
+  const q = params.get('q') ?? ''
+  const sort = (params.get('sort') as SortKey) ?? 'key'
+  const desc = params.get('dir') === 'desc'
+  const grouped = params.get('group') !== 'none'
+  const set = (patch: Record<string, string>) => setParams(prev => {
+    const next = new URLSearchParams(prev)
+    for (const [k, v] of Object.entries(patch)) { if (v) next.set(k, v); else next.delete(k) }
+    return next
+  }, { replace: true })
+
+  const api_ = new URLSearchParams()
+  if (epicId) api_.set('epicId', epicId)
+  if (status) api_.set('status', status)
+  if (priority) api_.set('priority', priority)
+  if (q.trim()) api_.set('q', q.trim())
   const epics = useApi<Epic[]>(`/projects/${project.id}/epics`)
-  const reqs = useApi<Requirement[]>(`/projects/${project.id}/requirements?${params}`)
+  const reqs = useApi<Requirement[]>(`/projects/${project.id}/requirements?${api_}`)
   const refresh = () => { epics.reload(); reqs.reload(); reload() }
   const filtered = !!(epicId || status || priority || q.trim())
+  const sprintName = (id: string | null) => sprints?.find(s => s.id === id)?.name
+
+  const sorted = [...(reqs.data ?? [])].sort((a, b) => {
+    const d = sort === 'title' ? a.title.localeCompare(b.title)
+      : sort === 'priority' ? PRIORITIES.indexOf(b.priority) - PRIORITIES.indexOf(a.priority)
+      : sort === 'status' ? STATUS_ORDER[a.status] - STATUS_ORDER[b.status]
+      : a.number - b.number
+    return desc ? -d : d
+  })
+  const groups = grouped
+    ? (epics.data ?? []).map(ep => ({ epic: ep, items: sorted.filter(r => r.epicId === ep.id) })).filter(g => g.items.length > 0)
+    : [{ epic: null as Epic | null, items: sorted }]
+
+  const SortHead = ({ k, children, className }: { k: SortKey; children: React.ReactNode; className?: string }) => (
+    <TH className={className} aria-sort={sort === k ? (desc ? 'descending' : 'ascending') : 'none'}>
+      <button className="-mx-1 inline-flex items-center gap-1 rounded px-1 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+        onClick={() => set({ sort: k === 'key' ? '' : k, dir: sort === k && !desc ? 'desc' : '' })}>
+        {children}{sort === k ? (desc ? <ArrowDown className="size-3" /> : <ArrowUp className="size-3" />) : <ArrowUpDown className="size-3 opacity-40" />}
+      </button>
+    </TH>
+  )
 
   return (
     <>
       <PageHeader title="Requirements" description="Functional requirements grouped by epic. Status comes from their tests."
-        actions={can(role, 'WriteRequirements') && <NewRequirementDialog projectId={project.id} epics={epics.data ?? []} onCreated={refresh} />} />
+        actions={<>
+          {can(role, 'ManageEpics') && <ManageEpicsDialog projectId={project.id} epics={epics.data} onChange={refresh} />}
+          {can(role, 'WriteRequirements') && <NewRequirementDialog projectId={project.id} epics={epics.data ?? []} onCreated={refresh} />}
+        </>} />
 
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <div className="relative min-w-48 flex-1 sm:max-w-xs">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input aria-label="Search title" placeholder="Search requirements…" value={q} onChange={e => setQ(e.target.value)} className="pl-8" />
+          <Input aria-label="Search by title or key" placeholder="Search or REQ-12…" value={q} onChange={e => set({ q: e.target.value })} className="pl-8" />
         </div>
-        <Select aria-label="Filter by epic" value={epicId} onChange={e => setEpicId(e.target.value)}>
+        <Select aria-label="Filter by epic" value={epicId} onChange={e => set({ epic: e.target.value })}>
           <option value="">All epics</option>{epics.data?.map(ep => <option key={ep.id} value={ep.id}>{ep.name}</option>)}
         </Select>
-        <Select aria-label="Filter by status" value={status} onChange={e => setStatus(e.target.value)}>
+        <Select aria-label="Filter by status" value={status} onChange={e => set({ status: e.target.value })}>
           <option value="">All statuses</option>
           {(['WaitingForTests', 'Verified', 'Failed'] as ReqStatus[]).map(s => <option key={s} value={s}>{s === 'WaitingForTests' ? 'Waiting for tests' : s}</option>)}
         </Select>
-        <Select aria-label="Filter by priority" value={priority} onChange={e => setPriority(e.target.value)}>
+        <Select aria-label="Filter by priority" value={priority} onChange={e => set({ priority: e.target.value })}>
           <option value="">All priorities</option>{PRIORITIES.map(p => <option key={p}>{p}</option>)}
         </Select>
-        {filtered && <Button variant="ghost" size="sm" onClick={() => { setEpicId(''); setStatus(''); setPriority(''); setQ('') }}><X />Clear</Button>}
+        {filtered && <Button variant="ghost" size="sm" onClick={() => set({ epic: '', status: '', priority: '', q: '' })}><X />Clear</Button>}
+        <label className="ml-auto flex cursor-pointer items-center gap-2 text-sm text-muted-foreground">
+          <input type="checkbox" className="size-3.5 accent-foreground" checked={grouped} onChange={e => set({ group: e.target.checked ? '' : 'none' })} />Group by epic
+        </label>
       </div>
 
       <ErrorNote error={reqs.error} />
       {!reqs.data && !reqs.error && <Card className="p-4"><Skeleton /></Card>}
       {reqs.data?.length === 0 && (
-        <EmptyState icon={ListChecks} title={filtered ? 'No requirements match' : 'No requirements yet'}>
-          {filtered ? 'Try clearing the filters.' : can(role, 'WriteRequirements') ? 'Create an epic below, then add the first requirement.' : 'An analyst adds requirements.'}
+        <EmptyState icon={ListChecks} title={filtered ? 'No requirements match' : 'No requirements yet'}
+          action={filtered ? <Button variant="outline" onClick={() => set({ epic: '', status: '', priority: '', q: '' })}>Clear filters</Button> : undefined}>
+          {filtered ? 'Try other filters.' : can(role, 'ManageEpics') ? 'Create an epic with "Manage epics", then add the first requirement.' : 'An analyst adds requirements.'}
         </EmptyState>
       )}
       {reqs.data && reqs.data.length > 0 && (
         <Card>
           <Table>
-            <THead><TR className="hover:bg-transparent"><TH>Requirement</TH><TH className="hidden md:table-cell">Priority</TH><TH>Status</TH><TH className="hidden text-right sm:table-cell">Tests</TH></TR></THead>
-            <TBody>
-              {reqs.data.map(r => (
-                <TR key={r.id}>
-                  <TD>
-                    <Link to={`/projects/${project.id}/requirements/${r.id}`} className="font-medium hover:underline underline-offset-4">{r.title}</Link>
-                    <div className="text-xs text-muted-foreground">{r.epicName}</div>
-                  </TD>
-                  <TD className="hidden md:table-cell"><PriorityLabel value={r.priority} /></TD>
-                  <TD><Badge value={r.status} /></TD>
-                  <TD className="hidden text-right text-muted-foreground sm:table-cell tabular">{r.testCount}</TD>
-                </TR>
-              ))}
-            </TBody>
+            <THead>
+              <TR className="hover:bg-transparent">
+                <SortHead k="key" className="w-20">Key</SortHead>
+                <SortHead k="title">Requirement</SortHead>
+                <SortHead k="priority" className="hidden md:table-cell">Priority</SortHead>
+                <TH className="hidden lg:table-cell">Sprint</TH>
+                <SortHead k="status">Status</SortHead>
+                <TH className="hidden text-right sm:table-cell">Tests</TH>
+              </TR>
+            </THead>
+            {groups.map(g => (
+              <TBody key={g.epic?.id ?? 'all'}>
+                {g.epic && (
+                  <TR className="bg-muted/40 hover:bg-muted/40">
+                    <TD colSpan={6} className="py-2">
+                      <div className="flex items-center gap-3">
+                        <span className="text-xs font-semibold">{g.epic.name}</span>
+                        <PriorityLabel value={g.epic.priority} />
+                        <span className="ml-auto text-xs text-muted-foreground tabular">{plural(g.items.length, 'requirement')}</span>
+                      </div>
+                    </TD>
+                  </TR>
+                )}
+                {g.items.map(r => (
+                  <TR key={r.id}>
+                    <TD><Key>{reqKey(r.number)}</Key></TD>
+                    <TD>
+                      <Link to={`/projects/${project.id}/requirements/${r.id}`} className="font-medium hover:underline underline-offset-4">{r.title}</Link>
+                      {!grouped && <div className="text-xs text-muted-foreground">{r.epicName}</div>}
+                    </TD>
+                    <TD className="hidden md:table-cell"><PriorityLabel value={r.priority} /></TD>
+                    <TD className="hidden whitespace-nowrap text-muted-foreground lg:table-cell">{sprintName(r.sprintId) ?? '—'}</TD>
+                    <TD><Badge value={r.status} /></TD>
+                    <TD className="hidden text-right text-muted-foreground sm:table-cell tabular">{r.testCount}</TD>
+                  </TR>
+                ))}
+              </TBody>
+            ))}
           </Table>
         </Card>
       )}
-
-      <EpicsCard projectId={project.id} role={role} epics={epics.data} error={epics.error} onChange={refresh} />
     </>
+  )
+}
+
+function ManageEpicsDialog({ projectId, epics, onChange }: { projectId: string; epics: Epic[] | null; onChange: () => void }) {
+  const { error, run } = useAction()
+  const [name, setName] = useState('')
+  const [priority, setPriority] = useState<Priority>('Medium')
+  return (
+    <Dialog>
+      <DialogTrigger asChild><Button variant="outline"><FolderKanban />Manage epics</Button></DialogTrigger>
+      <DialogContent title="Epics" description="Main requirements that group the functional ones." className="max-w-xl">
+        <form className="flex flex-wrap gap-2" onSubmit={async e => {
+          e.preventDefault()
+          if (await run(() => api(`/projects/${projectId}/epics`, 'POST', { name, priority }))) { setName(''); onChange() }
+        }}>
+          <Input aria-label="New epic name" placeholder="New epic name" value={name} onChange={e => setName(e.target.value)} className="min-w-40 flex-1" />
+          <PrioritySelect label="New epic priority" value={priority} onChange={setPriority} />
+          <Button disabled={!name.trim()}><Plus />Add</Button>
+        </form>
+        <ErrorNote error={error} />
+        <div className="-mx-5 mt-4 max-h-80 overflow-y-auto border-t">
+          {!epics && <div className="p-5"><Skeleton rows={2} /></div>}
+          {epics?.length === 0 && <p className="px-5 py-6 text-center text-sm text-muted-foreground">No epics yet.</p>}
+          {epics && epics.length > 0 && (
+            <Table>
+              <TBody>
+                {epics.map(ep => (
+                  <TR key={ep.id}>
+                    <TD className="pl-5 font-medium">{ep.name}</TD>
+                    <TD><PrioritySelect label={`Priority of ${ep.name}`} value={ep.priority} onChange={async p => { await run(() => api(`/epics/${ep.id}`, 'PUT', { name: ep.name, description: ep.description, priority: p })); onChange() }} /></TD>
+                    <TD className="hidden text-muted-foreground sm:table-cell tabular">{plural(ep.requirementCount, 'requirement')}</TD>
+                    <TD className="w-10 pr-5 text-right"><EpicMenu epic={ep} onChange={onChange} run={run} /></TD>
+                  </TR>
+                ))}
+              </TBody>
+            </Table>
+          )}
+        </div>
+      </DialogContent>
+    </Dialog>
   )
 }
 
@@ -250,47 +354,6 @@ function NewRequirementDialog({ projectId, epics, onCreated }: { projectId: stri
         </form>
       </DialogContent>
     </Dialog>
-  )
-}
-
-function EpicsCard({ projectId, role, epics, error, onChange }: { projectId: string; role: Role | undefined; epics: Epic[] | null; error: string | null; onChange: () => void }) {
-  const manage = can(role, 'ManageEpics')
-  const { error: actionError, run } = useAction()
-  const [name, setName] = useState('')
-  const [priority, setPriority] = useState<Priority>('Medium')
-  return (
-    <Card className="mt-6">
-      <CardHeader><div><CardTitle>Epics</CardTitle><CardDescription>Main requirements that group the functional ones</CardDescription></div></CardHeader>
-      {manage && (
-        <form className="flex flex-wrap gap-2 border-b px-4 py-3" onSubmit={async e => {
-          e.preventDefault()
-          if (await run(() => api(`/projects/${projectId}/epics`, 'POST', { name, priority }))) { setName(''); onChange() }
-        }}>
-          <Input aria-label="New epic name" placeholder="New epic name" value={name} onChange={e => setName(e.target.value)} className="min-w-48 flex-1" />
-          <PrioritySelect label="New epic priority" value={priority} onChange={setPriority} />
-          <Button variant="outline" disabled={!name.trim()}><Plus />Add epic</Button>
-        </form>
-      )}
-      <ErrorNote error={error ?? actionError} className="px-4" />
-      {!epics && <div className="p-4"><Skeleton rows={2} /></div>}
-      {epics?.length === 0 && <p className="px-4 py-6 text-center text-sm text-muted-foreground">{manage ? 'No epics yet. Add the first one above.' : 'No epics yet. A manager creates them.'}</p>}
-      {epics && epics.length > 0 && (
-        <Table>
-          <TBody>
-            {epics.map(ep => (
-              <TR key={ep.id}>
-                <TD className="font-medium">{ep.name}</TD>
-                <TD>{manage
-                  ? <PrioritySelect label={`Priority of ${ep.name}`} value={ep.priority} onChange={async p => { await run(() => api(`/epics/${ep.id}`, 'PUT', { name: ep.name, description: ep.description, priority: p })); onChange() }} />
-                  : <PriorityLabel value={ep.priority} />}</TD>
-                <TD className="hidden text-muted-foreground sm:table-cell tabular">{plural(ep.requirementCount, 'requirement')}</TD>
-                <TD className="w-10 text-right">{manage && <EpicMenu epic={ep} onChange={onChange} run={run} />}</TD>
-              </TR>
-            ))}
-          </TBody>
-        </Table>
-      )}
-    </Card>
   )
 }
 
@@ -336,33 +399,48 @@ function EpicMenu({ epic, onChange, run }: { epic: Epic; onChange: () => void; r
 export function TestsPage() {
   const { project } = useCtx()
   const role = writeRole(project)
+  const [params, setParams] = useSearchParams()
+  const status = params.get('status') ?? ''
   const tests = useApi<TestRow[]>(`/projects/${project.id}/tests`)
   const reqs = useApi<Requirement[]>(`/projects/${project.id}/requirements`)
   const base = `/projects/${project.id}`
+  const shown = (tests.data ?? []).filter(t => !status || (status === 'Unlinked' ? !t.requirements?.length : t.status === status))
 
   return (
     <>
       <PageHeader title="Tests" description="A test can cover several requirements. Its latest result counts for each of them."
         actions={can(role, 'WriteTests') && <NewTestDialog projectId={project.id} requirements={reqs.data ?? []} onCreated={tests.reload} />} />
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <Select aria-label="Filter tests" value={status} onChange={e => setParams(e.target.value ? { status: e.target.value } : {}, { replace: true })}>
+          <option value="">All tests</option>
+          <option value="Passed">Passed</option><option value="Failed">Failed</option><option value="NotRun">Not run</option>
+          <option value="Unlinked">Not linked to a requirement</option>
+        </Select>
+        {tests.data && <span className="text-sm text-muted-foreground">{shown.length} of {plural(tests.data.length, 'test')}</span>}
+      </div>
       <ErrorNote error={tests.error} />
       {!tests.data && !tests.error && <Card className="p-4"><Skeleton /></Card>}
-      {tests.data?.length === 0 && (
-        <EmptyState icon={FlaskConical} title="No tests yet">{can(role, 'WriteTests') ? 'Create a test, then link it to the requirements it covers.' : 'QA writes the tests.'}</EmptyState>
+      {tests.data && shown.length === 0 && (
+        <EmptyState icon={FlaskConical} title={status ? 'No tests match' : 'No tests yet'}>
+          {status ? 'Try another filter.' : can(role, 'WriteTests') ? 'Create a test, then link it to the requirements it covers.' : 'QA writes the tests.'}
+        </EmptyState>
       )}
-      {tests.data && tests.data.length > 0 && (
+      {shown.length > 0 && (
         <Card>
           <Table>
-            <THead><TR className="hover:bg-transparent"><TH>Test</TH><TH className="hidden md:table-cell">Covers</TH><TH className="hidden text-right sm:table-cell">Steps</TH><TH>Status</TH></TR></THead>
+            <THead><TR className="hover:bg-transparent"><TH className="w-24">Key</TH><TH>Test</TH><TH className="hidden md:table-cell">Covers</TH><TH className="hidden text-right sm:table-cell">Steps</TH><TH>Status</TH></TR></THead>
             <TBody>
-              {tests.data.map(t => (
+              {shown.map(t => (
                 <TR key={t.id}>
+                  <TD><Key>{testKey(t.number)}</Key></TD>
                   <TD><Link to={`${base}/tests/${t.id}`} className="font-medium hover:underline underline-offset-4">{t.title}</Link></TD>
                   <TD className="hidden md:table-cell">
                     {t.requirements?.length
                       ? <div className="flex flex-wrap gap-1">{t.requirements.map(r => (
-                          <Link key={r.id} to={`${base}/requirements/${r.id}`} className="max-w-56 truncate rounded-md border bg-muted/40 px-1.5 py-0.5 text-xs hover:bg-muted">{r.title}</Link>
+                          <Link key={r.id} to={`${base}/requirements/${r.id}`} title={r.title}
+                            className="rounded border bg-muted/40 px-1.5 py-0.5 font-mono text-xs hover:bg-muted hover:text-foreground">{reqKey(r.number)}</Link>
                         ))}</div>
-                      : <span className="text-xs text-warning">No requirement yet</span>}
+                      : <span className="text-xs text-warning">Not linked</span>}
                   </TD>
                   <TD className="hidden text-right text-muted-foreground sm:table-cell tabular">{t.stepCount}</TD>
                   <TD><Badge value={t.status} /></TD>
@@ -405,6 +483,13 @@ function NewTestDialog({ projectId, requirements, onCreated }: { projectId: stri
 
 /* ------------------------------------------------------------------- Sprints */
 
+/** State changes as named actions instead of a raw select. */
+const SPRINT_ACTIONS: Record<SprintState, { to: SprintState; label: string; icon: typeof Play }[]> = {
+  Planned: [{ to: 'Active', label: 'Start sprint', icon: Play }],
+  Active: [{ to: 'Completed', label: 'Complete sprint', icon: CheckCircle2 }, { to: 'Planned', label: 'Move back to planned', icon: Undo2 }],
+  Completed: [{ to: 'Active', label: 'Reopen sprint', icon: RotateCcw }],
+}
+
 export function SprintsPage() {
   const { project, reloadSprints } = useCtx()
   const role = writeRole(project)
@@ -414,6 +499,11 @@ export function SprintsPage() {
   const manage = can(role, 'ManageSprints')
   const refresh = () => { sprints.reload(); reqs.reload(); reloadSprints() }
   const base = `/projects/${project.id}`
+  const setState = async (s: Sprint, state: SprintState) => {
+    if (await run(() => api(`/sprints/${s.id}`, 'PUT', { name: s.name, goal: s.goal, startDate: s.startDate, endDate: s.endDate, state }))) {
+      refresh(); toast.success(`${s.name}: ${state.toLowerCase()}`)
+    }
+  }
 
   return (
     <>
@@ -435,17 +525,20 @@ export function SprintsPage() {
                   <CardDescription className="mt-0.5">{s.startDate ?? 'No start'} → {s.endDate ?? 'No end'}{s.goal && <> · {s.goal}</>}</CardDescription>
                 </div>
                 <div className="flex items-center gap-2">
-                  {manage && (
-                    <Select aria-label={`State of ${s.name}`} value={s.state} onChange={async e => { await run(() => api(`/sprints/${s.id}`, 'PUT', { name: s.name, goal: s.goal, startDate: s.startDate, endDate: s.endDate, state: e.target.value as SprintState })); refresh() }}>
-                      {['Planned', 'Active', 'Completed'].map(x => <option key={x}>{x}</option>)}
-                    </Select>
-                  )}
                   <Button asChild variant="outline"><Link to={`${base}/sprints/${s.id}`}>Open board<ArrowUpRight /></Link></Button>
+                  {manage && (
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" aria-label={`Actions for ${s.name}`}><MoreHorizontal /></Button></DropdownMenuTrigger>
+                      <DropdownMenuContent>
+                        {SPRINT_ACTIONS[s.state].map(a => <DropdownMenuItem key={a.to} onSelect={() => setState(s, a.to)}><a.icon />{a.label}</DropdownMenuItem>)}
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  )}
                 </div>
               </CardHeader>
               <CardContent className="grid gap-4">
                 <SummaryBar s={s.summary} />
-                {closed(s) && <p className="text-xs text-muted-foreground">Completed sprints are read-only. Set it back to Active to change its requirements.</p>}
+                {closed(s) && <p className="text-xs text-muted-foreground">Completed sprints are read-only. Reopen it to change its requirements.</p>}
                 {inSprint.length === 0
                   ? <p className="text-sm text-muted-foreground">No requirements in this sprint yet.</p>
                   : (
@@ -453,10 +546,15 @@ export function SprintsPage() {
                       <Table>
                         <TBody>
                           {inSprint.map(r => (
-                            <TR key={r.id}>
+                            <TR key={r.id} className="group">
+                              <TD className="w-24"><Key>{reqKey(r.number)}</Key></TD>
                               <TD><Link to={`${base}/requirements/${r.id}`} className="hover:underline underline-offset-4">{r.title}</Link></TD>
                               <TD className="w-40"><Badge value={r.status} /></TD>
-                              <TD className="w-24 text-right">{editable && <Button variant="ghost" size="sm" onClick={async () => { await run(() => api(`/sprints/${s.id}/requirements/${r.id}`, 'DELETE')); refresh() }}>Remove</Button>}</TD>
+                              <TD className="w-24 text-right">
+                                {editable && <Button variant="ghost" size="sm" className="opacity-0 focus-visible:opacity-100 group-hover:opacity-100"
+                                  aria-label={`Remove ${reqKey(r.number)} from ${s.name}`}
+                                  onClick={async () => { await run(() => api(`/sprints/${s.id}/requirements/${r.id}`, 'DELETE')); refresh() }}>Remove</Button>}
+                              </TD>
                             </TR>
                           ))}
                         </TBody>
@@ -468,7 +566,7 @@ export function SprintsPage() {
                     if (e.target.value) { await run(() => api(`/sprints/${s.id}/requirements/${e.target.value}`, 'POST')); refresh() }
                   }}>
                     <option value="">+ Add a requirement…</option>
-                    {backlog.map(r => <option key={r.id} value={r.id}>{r.title}{r.sprintId ? ' (in another sprint)' : ''}</option>)}
+                    {backlog.map(r => <option key={r.id} value={r.id}>{reqKey(r.number)} {r.title}{r.sprintId ? ' (in another sprint)' : ''}</option>)}
                   </Select>
                 )}
               </CardContent>
@@ -513,7 +611,7 @@ function NewSprintDialog({ projectId, onCreated }: { projectId: string; onCreate
 
 /* ------------------------------------------------------------------- History */
 
-interface HistoryRow { id: string; executedAt: string; testCaseId: string; testTitle: string; executedBy: string | null; failed: number; passed: number }
+interface HistoryRow { id: string; executedAt: string; testCaseId: string; testNumber: number; testTitle: string; executedBy: string | null; failed: number; passed: number }
 
 export function HistoryPage() {
   const { project } = useCtx()
@@ -531,7 +629,7 @@ export function HistoryPage() {
             <TBody>
               {data.map(r => (
                 <TR key={r.id}>
-                  <TD><Link to={`/projects/${project.id}/tests/${r.testCaseId}`} className="font-medium hover:underline underline-offset-4">{r.testTitle}</Link></TD>
+                  <TD><Link to={`/projects/${project.id}/tests/${r.testCaseId}`} className="font-medium hover:underline underline-offset-4"><Key className="mr-2">{testKey(r.testNumber)}</Key>{r.testTitle}</Link></TD>
                   <TD><Badge value={r.failed > 0 ? 'Failed' : 'Passed'} /></TD>
                   <TD className="hidden text-muted-foreground md:table-cell tabular">{r.passed} passed · {r.failed} failed</TD>
                   <TD className="hidden text-muted-foreground sm:table-cell">{r.executedBy ?? '—'}</TD>
