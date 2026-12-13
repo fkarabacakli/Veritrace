@@ -13,7 +13,7 @@ export interface ProjectCard extends Project { testCount: number; memberCount: n
 export interface Epic { id: string; projectId: string; name: string; description: string; priority: Priority; requirementCount: number }
 export interface Requirement {
   id: string; number: number; epicId: string; epicName: string; sprintId: string | null; title: string; description: string
-  acceptanceCriteria: string; priority: Priority; status: ReqStatus; testCount: number
+  acceptanceCriteria: string; priority: Priority; status: ReqStatus; testCount: number; passedTests: number
 }
 export interface Summary { total: number; verified: number; failed: number; waiting: number }
 export interface Sprint { id: string; name: string; goal: string; startDate: string | null; endDate: string | null; state: SprintState; summary: Summary }

@@ -4,6 +4,7 @@ import { ArrowDown, ArrowUp, ArrowUpDown, ArrowUpRight, CheckCircle2, FlaskConic
 import { toast } from 'sonner'
 import { api, PRIORITIES, reqKey, testKey, type Epic, type Member, type Priority, type Project, type Requirement, type ReqStatus, type Role, type Sprint, type SprintState, type Summary, type TestRow } from '../api'
 import { useApi } from '../hooks'
+import { cn } from '../lib/utils'
 import { useAuth } from '../auth'
 import { can, ROLE_HELP, writeRole } from '../permissions'
 import { Button } from '../components/ui/button'
@@ -74,8 +75,8 @@ export function OverviewPage() {
                   <Stat label="Not run" value={d.tests.notRun} tone="warning" />
                 </div>
                 <div className="space-y-1.5 border-t pt-3 text-sm">
-                  {d.gaps.requirementsWithoutTests > 0 && <p className="flex items-center gap-2 text-warning"><span className="size-1.5 rounded-full bg-current" />{plural(d.gaps.requirementsWithoutTests, 'requirement')} without any test</p>}
-                  {d.gaps.testsWithoutRequirements > 0 && <p className="flex items-center gap-2 text-warning"><span className="size-1.5 rounded-full bg-current" />{plural(d.gaps.testsWithoutRequirements, 'test')} not linked to a requirement</p>}
+                  {d.gaps.requirementsWithoutTests > 0 && <Link to={`${base}/requirements?status=WaitingForTests&sort=status`} className="flex items-center gap-2 text-warning hover:underline underline-offset-4"><span className="size-1.5 rounded-full bg-current" />{plural(d.gaps.requirementsWithoutTests, 'requirement')} without any test<ArrowUpRight className="size-3.5" /></Link>}
+                  {d.gaps.testsWithoutRequirements > 0 && <Link to={`${base}/tests?status=Unlinked`} className="flex items-center gap-2 text-warning hover:underline underline-offset-4"><span className="size-1.5 rounded-full bg-current" />{plural(d.gaps.testsWithoutRequirements, 'test')} not linked to a requirement<ArrowUpRight className="size-3.5" /></Link>}
                   {d.gaps.requirementsWithoutTests === 0 && d.gaps.testsWithoutRequirements === 0 && <p className="text-muted-foreground">Every requirement has at least one test.</p>}
                 </div>
               </CardContent>
@@ -616,30 +617,58 @@ interface HistoryRow { id: string; executedAt: string; testCaseId: string; testN
 export function HistoryPage() {
   const { project } = useCtx()
   const { data, error } = useApi<HistoryRow[]>(`/projects/${project.id}/history`)
+  const [params, setParams] = useSearchParams()
+  const result = params.get('result') ?? ''
+  const rows = (data ?? []).filter(r => !result || (result === 'Failed' ? r.failed > 0 : r.failed === 0))
+  // Group by day: Today, Yesterday, then dates.
+  const dayLabel = (iso: string) => {
+    const d = new Date(iso); const today = new Date(); const y = new Date(); y.setDate(today.getDate() - 1)
+    const same = (a: Date, b: Date) => a.toDateString() === b.toDateString()
+    return same(d, today) ? 'Today' : same(d, y) ? 'Yesterday' : d.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })
+  }
+  const groups: { day: string; items: HistoryRow[] }[] = []
+  for (const r of rows) {
+    const day = dayLabel(r.executedAt)
+    const last = groups[groups.length - 1]
+    if (last?.day === day) last.items.push(r); else groups.push({ day, items: [r] })
+  }
   return (
     <>
       <PageHeader title="History" description="Every recorded test run in this project, newest first." />
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <div role="radiogroup" aria-label="Filter by result" className="inline-flex rounded-md border p-0.5">
+          {[['', 'All'], ['Failed', 'Failed'], ['Passed', 'Passed']].map(([v, label]) => (
+            <button key={v} role="radio" aria-checked={result === v} onClick={() => setParams(v ? { result: v } : {}, { replace: true })}
+              className={cn('h-7 rounded px-3 text-xs font-medium', result === v ? 'bg-foreground text-background' : 'text-muted-foreground hover:bg-accent')}>{label}</button>
+          ))}
+        </div>
+        {data && <span className="text-sm text-muted-foreground">{plural(rows.length, 'run')}</span>}
+      </div>
       <ErrorNote error={error} />
       {!data && !error && <Card className="p-4"><Skeleton /></Card>}
-      {data?.length === 0 && <EmptyState icon={HistoryIcon} title="No runs yet">Results appear here after QA runs a test.</EmptyState>}
-      {data && data.length > 0 && (
-        <Card>
-          <Table>
-            <THead><TR className="hover:bg-transparent"><TH>Test</TH><TH>Result</TH><TH className="hidden md:table-cell">Steps</TH><TH className="hidden sm:table-cell">By</TH><TH className="text-right">When</TH></TR></THead>
-            <TBody>
-              {data.map(r => (
-                <TR key={r.id}>
-                  <TD><Link to={`/projects/${project.id}/tests/${r.testCaseId}`} className="font-medium hover:underline underline-offset-4"><Key className="mr-2">{testKey(r.testNumber)}</Key>{r.testTitle}</Link></TD>
-                  <TD><Badge value={r.failed > 0 ? 'Failed' : 'Passed'} /></TD>
-                  <TD className="hidden text-muted-foreground md:table-cell tabular">{r.passed} passed · {r.failed} failed</TD>
-                  <TD className="hidden text-muted-foreground sm:table-cell">{r.executedBy ?? '—'}</TD>
-                  <TD className="text-right text-muted-foreground tabular">{fmtDate(r.executedAt)}</TD>
-                </TR>
-              ))}
-            </TBody>
-          </Table>
-        </Card>
-      )}
+      {data && rows.length === 0 && <EmptyState icon={HistoryIcon} title={result ? 'No runs match' : 'No runs yet'}>{result ? 'Try another filter.' : 'Results appear here after QA runs a test.'}</EmptyState>}
+      <div className="grid gap-6">
+        {groups.map(g => (
+          <section key={g.day} aria-label={g.day}>
+            <h2 className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">{g.day}</h2>
+            <Card>
+              <Table>
+                <TBody>
+                  {g.items.map(r => (
+                    <TR key={r.id}>
+                      <TD className="w-20 text-muted-foreground tabular">{new Date(r.executedAt).toLocaleTimeString(undefined, { timeStyle: 'short' })}</TD>
+                      <TD><Link to={`/projects/${project.id}/tests/${r.testCaseId}`} className="font-medium hover:underline underline-offset-4"><Key className="mr-2">{testKey(r.testNumber)}</Key>{r.testTitle}</Link></TD>
+                      <TD className="w-28"><Badge value={r.failed > 0 ? 'Failed' : 'Passed'} /></TD>
+                      <TD className="hidden text-muted-foreground md:table-cell tabular">{r.passed} passed · {r.failed} failed</TD>
+                      <TD className="hidden text-right text-muted-foreground sm:table-cell">{r.executedBy ?? '—'}</TD>
+                    </TR>
+                  ))}
+                </TBody>
+              </Table>
+            </Card>
+          </section>
+        ))}
+      </div>
     </>
   )
 }
@@ -657,7 +686,7 @@ export function MembersPage() {
   const soleManager = (m: Member) => m.role === 'Manager' && managers <= 1
   return (
     <>
-      <PageHeader title="Members" description="Roles are per project. The server checks every change against them."
+      <PageHeader title="Members" description={<>Roles are per project and checked by the server. <span className="text-foreground/80">Manager</span>: project, epics, sprints, members · <span className="text-foreground/80">Analyst</span>: requirements · <span className="text-foreground/80">QA</span>: tests and runs.</>}
         actions={manage && <AddMemberDialog projectId={project.id} onAdded={members.reload} />} />
       <ErrorNote error={error ?? members.error} />
       {!members.data && <Card className="p-4"><Skeleton rows={2} /></Card>}
@@ -675,7 +704,7 @@ export function MembersPage() {
                     </div>
                   </TD>
                   <TD>{manage && !soleManager(m)
-                    ? <Select aria-label={`Role of ${m.name}`} value={m.role} onChange={async e => { await run(() => api(`/projects/${project.id}/members/${m.userId}`, 'PUT', { role: e.target.value })); members.reload() }}>
+                    ? <Select aria-label={`Role of ${m.name}`} title={ROLE_HELP[m.role]} value={m.role} onChange={async e => { await run(() => api(`/projects/${project.id}/members/${m.userId}`, 'PUT', { role: e.target.value })); members.reload() }}>
                         {(['Manager', 'Analyst', 'QA'] as Role[]).map(r => <option key={r}>{r}</option>)}</Select>
                     : <Badge value={m.role} />}</TD>
                   <TD className="text-right">{manage && !soleManager(m) && m.userId !== user?.id && <ConfirmButton label="Remove" title={`Remove ${m.name}?`} description="They lose access to this project." confirmLabel="Remove member"
@@ -686,11 +715,6 @@ export function MembersPage() {
           </Table>
         </Card>
       )}
-      <div className="mt-6 grid gap-3 sm:grid-cols-3">
-        {(['Manager', 'Analyst', 'QA'] as Role[]).map(r => (
-          <div key={r} className="rounded-lg border p-3"><Badge value={r} /><p className="mt-2 text-xs text-muted-foreground">{ROLE_HELP[r]}.</p></div>
-        ))}
-      </div>
     </>
   )
 }

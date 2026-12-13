@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
 import { Link, Navigate, Outlet, Route, Routes, useLocation, useMatch } from 'react-router-dom'
 import * as D from '@radix-ui/react-dialog'
-import { Menu } from 'lucide-react'
+import { Menu, Search } from 'lucide-react'
 import { Toaster } from 'sonner'
 import type { Project, Sprint } from './api'
 import { RequireAuth } from './auth'
 import { Sidebar, UserMenu } from './components/Sidebar'
+import { CommandPalette, openCommandPalette, shortcutLabel } from './components/CommandPalette'
 import { Button } from './components/ui/button'
 import { useApi } from './hooks'
 import { Logo } from './ui'
@@ -39,10 +40,14 @@ function Shell() {
         <div className="mx-auto flex h-14 max-w-6xl items-center gap-2 px-4 sm:px-6">
           <Link to="/" className="flex items-center gap-2 rounded-md focus-visible:ring-2 focus-visible:ring-ring"><Logo size={22} /><span className="text-[15px] font-semibold tracking-tight">Veritrace</span></Link>
           <span className="flex-1" />
+          <button onClick={openCommandPalette} className="mr-2 hidden h-8 items-center gap-2 rounded-md border bg-muted/40 px-2.5 text-sm text-muted-foreground hover:bg-muted sm:flex">
+            <Search className="size-4" />Search<kbd className="ml-4 rounded border bg-background px-1 text-2xs">{shortcutLabel}</kbd>
+          </button>
           <UserMenu variant="compact" />
         </div>
       </header>
       <main className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 lg:py-12"><Outlet context={ctx} /></main>
+      <CommandPalette />
       <Toaster position="bottom-right" toastOptions={{ className: 'text-sm' }} />
     </div>
   )
@@ -65,12 +70,14 @@ function Shell() {
             </D.Content>
           </D.Portal>
         </D.Root>
-        <span className="truncate font-semibold">{current?.name ?? 'Veritrace'}</span>
+        <span className="flex-1 truncate font-semibold">{current?.name ?? 'Veritrace'}</span>
+        <Button variant="ghost" size="icon" aria-label="Search" onClick={openCommandPalette}><Search /></Button>
       </header>
 
       <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-10 lg:py-10">
         <Outlet context={ctx} />
       </main>
+      <CommandPalette projectId={projectId} />
       <Toaster position="bottom-right" toastOptions={{ className: 'text-sm' }} />
     </div>
   )

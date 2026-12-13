@@ -49,9 +49,18 @@ export default function BoardPage() {
                     <div className="mt-0.5 text-sm font-medium leading-snug group-hover:underline underline-offset-4">{r.title}</div>
                     <div className="mt-2 flex items-center justify-between gap-2 text-xs text-muted-foreground">
                       <span className="truncate">{r.epicName}</span>
-                      <span className="shrink-0 tabular">{plural(r.testCount, 'test')}</span>
+                      <PriorityLabel value={r.priority} />
                     </div>
-                    <div className="mt-2"><PriorityLabel value={r.priority} /></div>
+                    {r.testCount > 0
+                      ? (
+                        <div className="mt-2.5 flex items-center gap-2" title={`${r.passedTests} of ${plural(r.testCount, 'test')} passed`}>
+                          <div className="flex h-1 flex-1 gap-0.5">
+                            {Array.from({ length: r.testCount }, (_, i) => <span key={i} className={cn('flex-1 rounded-full', i < r.passedTests ? 'bg-success' : 'bg-muted-foreground/20')} />)}
+                          </div>
+                          <span className="shrink-0 text-2xs text-muted-foreground tabular">{r.passedTests}/{r.testCount}</span>
+                        </div>
+                      )
+                      : <div className="mt-2.5 text-2xs text-warning">No tests yet</div>}
                   </Link>
                 ))}
               </div>

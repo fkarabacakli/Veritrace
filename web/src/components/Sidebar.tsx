@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { Link, NavLink, useNavigate } from 'react-router-dom'
-import { Check, ChevronsUpDown, FlaskConical, FolderKanban, History, LayoutDashboard, ListChecks, LogOut, Monitor, Moon, Sun, Timer, Users } from 'lucide-react'
+import { Check, ChevronsUpDown, Search, FlaskConical, FolderKanban, History, LayoutDashboard, ListChecks, LogOut, Monitor, Moon, Sun, Timer, Users } from 'lucide-react'
 import type { Project, ProjectCard, Sprint } from '../api'
 import { useAuth } from '../auth'
 import { useApi } from '../hooks'
 import { cn } from '../lib/utils'
 import { applyTheme, getTheme, type Theme } from '../theme'
 import { Badge } from '../ui'
+import { openCommandPalette, shortcutLabel } from './CommandPalette'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from './ui/dropdown-menu'
 
 const item = ({ isActive }: { isActive: boolean }) =>
@@ -21,6 +22,11 @@ export function Sidebar({ project, sprints, onNavigate }: { project: Project; sp
   return (
     <div className="flex h-full flex-col">
       <div className="p-2"><ProjectSwitcher current={project} /></div>
+      <div className="px-3">
+        <button onClick={openCommandPalette} className="flex h-8 w-full items-center gap-2 rounded-md border bg-background px-2.5 text-sm text-muted-foreground shadow-xs hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
+          <Search className="size-4" /><span className="flex-1 text-left">Search…</span><kbd className="rounded border bg-muted px-1 text-2xs">{shortcutLabel}</kbd>
+        </button>
+      </div>
 
       <nav className="flex-1 overflow-y-auto px-3 pb-4 pt-2" aria-label="Project" onClick={e => { if ((e.target as HTMLElement).closest('a')) onNavigate?.() }}>
         <div className="space-y-0.5">

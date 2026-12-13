@@ -43,7 +43,11 @@ export default function Register() {
           {busy ? <><Loader2 className="animate-spin" />Creating…</> : 'Create account'}
         </Button>
       </form>
-      <p className="mt-8 text-sm text-muted-foreground">Already registered? <Link to="/login" className="font-medium text-foreground underline-offset-4 hover:underline">Sign in</Link></p>
+      <div className="mt-8 rounded-lg border bg-muted/30 p-3 text-xs leading-relaxed text-muted-foreground">
+        <div className="mb-1 font-medium text-foreground">Roles are given per project</div>
+        Manager: sets up the project, epics, sprints and members. Analyst: writes requirements. QA: writes and runs tests.
+      </div>
+      <p className="mt-6 text-sm text-muted-foreground">Already registered? <Link to="/login" className="font-medium text-foreground underline-offset-4 hover:underline">Sign in</Link></p>
     </AuthShell>
   )
 }
