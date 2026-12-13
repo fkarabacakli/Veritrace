@@ -43,7 +43,7 @@ export function useAuth() {
 export function RequireAuth({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth()
   const location = useLocation()
-  if (loading) return <div className="page-pad"><div className="skel" style={{ height: 24, width: 180 }} /></div>
+  if (loading) return <div className="grid min-h-screen place-items-center"><div className="size-5 animate-spin rounded-full border-2 border-muted border-t-foreground" aria-label="Loading" /></div>
   if (!user) return <Navigate to="/login" state={{ from: location.pathname + location.search }} replace />
   return <>{children}</>
 }

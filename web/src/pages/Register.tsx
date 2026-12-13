@@ -1,7 +1,10 @@
 import { useState } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
+import { Loader2 } from 'lucide-react'
 import { ApiError } from '../api'
 import { useAuth } from '../auth'
+import { Button } from '../components/ui/button'
+import { Input } from '../components/ui/input'
 import { AuthShell } from './AuthShell'
 import { Field } from '../ui'
 
@@ -18,31 +21,29 @@ export default function Register() {
   if (user) return <Navigate to="/" replace />
   const tooShort = password.length > 0 && password.length < 8
 
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setBusy(true); setError(null)
-    try { await register(name, email, password); navigate('/', { replace: true }) }
-    catch (err) { setError(err instanceof ApiError ? err.message : 'Could not create the account. Try again.') }
-    finally { setBusy(false) }
-  }
-
   return (
-    <AuthShell title="Create your account" lead="You can be added to projects by email afterwards.">
-      <form onSubmit={submit} noValidate>
-        <Field label="Name"><input autoComplete="name" autoFocus required value={name} onChange={e => setName(e.target.value)} /></Field>
-        <Field label="Email"><input type="email" autoComplete="email" required value={email} onChange={e => setEmail(e.target.value)} /></Field>
+    <AuthShell title="Create your account" lead="A manager can then add you to a project by email.">
+      <form className="grid gap-4" noValidate onSubmit={async e => {
+        e.preventDefault(); setBusy(true); setError(null)
+        try { await register(name, email, password); navigate('/', { replace: true }) }
+        catch (err) { setError(err instanceof ApiError ? err.message : 'Could not create the account. Try again.') }
+        finally { setBusy(false) }
+      }}>
+        <Field label="Name"><Input autoComplete="name" autoFocus required value={name} onChange={e => setName(e.target.value)} /></Field>
+        <Field label="Email"><Input type="email" autoComplete="email" required value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com" /></Field>
         <Field label="Password" hint="At least 8 characters." error={tooShort ? 'Too short: use at least 8 characters.' : error}>
-          <span className="pw">
-            <input type={show ? 'text' : 'password'} autoComplete="new-password" required value={password}
-              onChange={e => setPassword(e.target.value)} aria-invalid={tooShort || !!error} />
-            <button type="button" className="btn ghost" onClick={() => setShow(!show)} aria-pressed={show}>{show ? 'Hide' : 'Show'}</button>
-          </span>
+          <div className="relative">
+            <Input type={show ? 'text' : 'password'} autoComplete="new-password" required value={password}
+              onChange={e => setPassword(e.target.value)} aria-invalid={tooShort || !!error} className="pr-14" />
+            <button type="button" onClick={() => setShow(!show)} aria-pressed={show}
+              className="absolute right-1 top-1 h-6 rounded px-2 text-xs font-medium text-muted-foreground hover:bg-accent hover:text-foreground">{show ? 'Hide' : 'Show'}</button>
+          </div>
         </Field>
-        <button className="btn primary" disabled={busy || !name.trim() || !email.trim() || password.length < 8}>
-          {busy ? 'Creating…' : 'Create account'}
-        </button>
+        <Button type="submit" size="lg" className="mt-1 w-full" disabled={busy || !name.trim() || !email.trim() || password.length < 8}>
+          {busy ? <><Loader2 className="animate-spin" />Creating…</> : 'Create account'}
+        </Button>
       </form>
-      <p className="auth-foot">Already registered? <Link to="/login">Sign in</Link></p>
+      <p className="mt-8 text-sm text-muted-foreground">Already registered? <Link to="/login" className="font-medium text-foreground underline-offset-4 hover:underline">Sign in</Link></p>
     </AuthShell>
   )
 }

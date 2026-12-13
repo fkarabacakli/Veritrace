@@ -42,6 +42,7 @@ Demo accounts are for course evaluation only: do not reuse this pattern for real
 ## Stack
 - .NET 10, ASP.NET Core Minimal API, vertical slices (`Features/<Area>/`), EF Core + PostgreSQL
 - React + TypeScript (Vite) in `web/`, served by the API as static files (one service)
+- UI: Tailwind CSS, components written after the [shadcn/ui](https://ui.shadcn.com) patterns (MIT) on [Radix UI](https://www.radix-ui.com) primitives (MIT), [Lucide](https://lucide.dev) icons (ISC), [Sonner](https://sonner.emilkowal.ski) toasts (MIT), Inter font (OFL, self-hosted, no CDN). Light and dark theme.
 
 ## Run locally
 ```bash

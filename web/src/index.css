@@ -1,0 +1,119 @@
+@import '@fontsource-variable/inter';
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Veritrace tokens (HSL). Neutral zinc greys, near-black primary, teal brand used sparingly. */
+@layer base {
+  :root {
+    --background: 0 0% 100%;
+    --foreground: 240 10% 4%;
+    --card: 0 0% 100%;
+    --card-foreground: 240 10% 4%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 240 10% 4%;
+    --primary: 240 6% 10%;
+    --primary-foreground: 0 0% 98%;
+    --secondary: 240 5% 96%;
+    --secondary-foreground: 240 6% 10%;
+    --muted: 240 5% 96%;
+    --muted-foreground: 240 4% 42%;
+    --accent: 240 5% 95%;
+    --accent-foreground: 240 6% 10%;
+    --destructive: 0 72% 46%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 240 6% 90%;
+    --input: 240 6% 88%;
+    --ring: 174 70% 30%;
+    --sidebar: 240 5% 97.5%;
+    --sidebar-foreground: 240 5% 26%;
+    --sidebar-border: 240 6% 91%;
+    --sidebar-accent: 240 5% 92%;
+    --brand: 174 72% 28%;
+    --brand-foreground: 0 0% 100%;
+    --success: 152 62% 30%;
+    --success-soft: 150 55% 95%;
+    --danger: 0 70% 45%;
+    --danger-soft: 0 85% 97%;
+    --warning: 33 90% 34%;
+    --warning-soft: 40 90% 95%;
+    --radius: 0.5rem;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme='light']) {
+      --background: 240 6% 7%;
+      --foreground: 0 0% 96%;
+      --card: 240 6% 9%;
+      --card-foreground: 0 0% 96%;
+      --popover: 240 6% 10%;
+      --popover-foreground: 0 0% 96%;
+      --primary: 0 0% 96%;
+      --primary-foreground: 240 6% 10%;
+      --secondary: 240 4% 15%;
+      --secondary-foreground: 0 0% 96%;
+      --muted: 240 4% 14%;
+      --muted-foreground: 240 5% 64%;
+      --accent: 240 4% 15%;
+      --accent-foreground: 0 0% 96%;
+      --destructive: 0 70% 56%;
+      --destructive-foreground: 0 0% 98%;
+      --border: 240 4% 17%;
+      --input: 240 4% 20%;
+      --ring: 172 60% 50%;
+      --sidebar: 240 6% 8.5%;
+      --sidebar-foreground: 240 5% 75%;
+      --sidebar-border: 240 4% 15%;
+      --sidebar-accent: 240 4% 15%;
+      --brand: 172 60% 48%;
+      --brand-foreground: 240 6% 7%;
+      --success: 152 55% 52%;
+      --success-soft: 152 40% 13%;
+      --danger: 0 80% 66%;
+      --danger-soft: 0 45% 14%;
+      --warning: 40 85% 60%;
+      --warning-soft: 38 45% 13%;
+    }
+  }
+  :root[data-theme='dark'] {
+      --background: 240 6% 7%;
+      --foreground: 0 0% 96%;
+      --card: 240 6% 9%;
+      --card-foreground: 0 0% 96%;
+      --popover: 240 6% 10%;
+      --popover-foreground: 0 0% 96%;
+      --primary: 0 0% 96%;
+      --primary-foreground: 240 6% 10%;
+      --secondary: 240 4% 15%;
+      --secondary-foreground: 0 0% 96%;
+      --muted: 240 4% 14%;
+      --muted-foreground: 240 5% 64%;
+      --accent: 240 4% 15%;
+      --accent-foreground: 0 0% 96%;
+      --destructive: 0 70% 56%;
+      --destructive-foreground: 0 0% 98%;
+      --border: 240 4% 17%;
+      --input: 240 4% 20%;
+      --ring: 172 60% 50%;
+      --sidebar: 240 6% 8.5%;
+      --sidebar-foreground: 240 5% 75%;
+      --sidebar-border: 240 4% 15%;
+      --sidebar-accent: 240 4% 15%;
+      --brand: 172 60% 48%;
+      --brand-foreground: 240 6% 7%;
+      --success: 152 55% 52%;
+      --success-soft: 152 40% 13%;
+      --danger: 0 80% 66%;
+      --danger-soft: 0 45% 14%;
+      --warning: 40 85% 60%;
+      --warning-soft: 38 45% 13%;
+  }
+  * { @apply border-border; }
+  html { color-scheme: light dark; -webkit-font-smoothing: antialiased; }
+  body { @apply bg-background text-foreground text-sm; font-feature-settings: 'cv11', 'ss01'; }
+  ::selection { background: hsl(var(--brand) / 0.2); }
+  :focus-visible { outline: none; }
+  .tabular { font-variant-numeric: tabular-nums; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}

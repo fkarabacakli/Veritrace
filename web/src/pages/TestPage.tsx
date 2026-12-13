@@ -1,147 +1,212 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useOutletContext, useParams } from 'react-router-dom'
+import { ArrowDown, ArrowUp, Check, Minus, Plus, Trash2, X } from 'lucide-react'
+import { toast } from 'sonner'
 import { api, STATUS_LABEL, type Outcome, type ReqRef, type Requirement, type Step, type TestStatus } from '../api'
-import { useApi, useProject } from '../hooks'
+import { useApi } from '../hooks'
 import { can, readOnlyReason, writeRole } from '../permissions'
-import { Badge, ConfirmButton, EmptyState, ErrorNote, Field, Section, Skeleton, useAction } from '../ui'
+import { cn } from '../lib/utils'
+import { Button } from '../components/ui/button'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card'
+import { Input, Select } from '../components/ui/input'
+import { Table, TBody, TD, TH, THead, TR } from '../components/ui/table'
+import { Badge, ConfirmButton, EmptyState, ErrorNote, Field, PageHeader, Skeleton, useAction } from '../ui'
+import type { ProjectCtx } from './ProjectTabs'
 import NotFound from './NotFound'
 
 interface TestDetail { id: string; title: string; description: string; status: TestStatus; requirements: ReqRef[]; steps: (Step & { id: string })[] }
 interface Run { id: string; executedAt: string; status: TestStatus; results: { testStepId: string; outcome: Outcome; note: string }[] }
 
+const OUTCOMES: { value: Outcome; label: string; icon: typeof Check; on: string }[] = [
+  { value: 'Passed', label: 'Pass', icon: Check, on: 'bg-success text-white border-success' },
+  { value: 'Failed', label: 'Fail', icon: X, on: 'bg-danger text-white border-danger' },
+  { value: 'NotRun', label: 'Skip', icon: Minus, on: 'bg-muted text-foreground border-input' },
+]
+
 export default function TestPage() {
-  const { projectId, testId } = useParams()
+  const { testId } = useParams()
+  const { project } = useOutletContext<ProjectCtx>()
+  const base = `/projects/${project.id}`
   const navigate = useNavigate()
-  const { data: project } = useProject(projectId)
   const test = useApi<TestDetail>(`/tests/${testId}`)
   const runs = useApi<Run[]>(`/tests/${testId}/runs`)
-  const projectReqs = useApi<Requirement[]>(`/projects/${projectId}/requirements`)
+  const projectReqs = useApi<Requirement[]>(`${base}/requirements`)
   const { error, run } = useAction()
   const [title, setTitle] = useState('')
   const [steps, setSteps] = useState<Step[]>([])
   const [outcomes, setOutcomes] = useState<Record<string, Outcome>>({})
   const [notes, setNotes] = useState<Record<string, string>>({})
-  const [saved_, setSavedMsg] = useState<string | null>(null)
 
   useEffect(() => {
     if (test.data) { setTitle(test.data.title); setSteps(test.data.steps.map(s => ({ ...s }))) }
   }, [test.data])
 
   if (test.error) return <NotFound />
-  if (!test.data || !project) return <Skeleton rows={4} />
-  const saved = test.data.steps
-  const linkable = (projectReqs.data ?? []).filter(r => !test.data!.requirements.some(x => x.id === r.id))
+  if (!test.data) return <Skeleton rows={6} />
+  const t = test.data
+  const saved = t.steps
   const editable = can(writeRole(project), 'WriteTests')
   const runnable = can(writeRole(project), 'RunTests')
+  const linkable = (projectReqs.data ?? []).filter(r => !t.requirements.some(x => x.id === r.id))
+  const stepsDirty = title !== t.title || JSON.stringify(steps.map(s => [s.id, s.action, s.expected])) !== JSON.stringify(saved.map(s => [s.id, s.action, s.expected]))
+
   const update = (i: number, patch: Partial<Step>) => setSteps(steps.map((s, j) => (j === i ? { ...s, ...patch } : s)))
   const move = (i: number, d: number) => {
     const j = i + d
     if (j < 0 || j >= steps.length) return
     const next = [...steps]; [next[i], next[j]] = [next[j], next[i]]; setSteps(next)
   }
-  const save = async () => { if (await run(() => api(`/tests/${testId}`, 'PUT', { title, description: test.data!.description, steps }))) test.reload() }
+  const save = async () => { if (await run(() => api(`/tests/${testId}`, 'PUT', { title, description: t.description, steps }))) { test.reload(); toast.success('Steps saved') } }
   const submitRun = async () => {
     const results = saved.map(s => ({ stepId: s.id, outcome: outcomes[s.id] ?? 'NotRun', note: notes[s.id] ?? '' }))
     let status = ''
     if (await run(async () => { status = (await api<{ status: string }>(`/tests/${testId}/runs`, 'POST', { results })).status })) {
       setOutcomes({}); setNotes({}); test.reload(); runs.reload()
-      setSavedMsg(`Result saved. The test is now ${STATUS_LABEL[status]?.toLowerCase() ?? status}.`)
+      const msg = `Result saved. The test is now ${(STATUS_LABEL[status] ?? status).toLowerCase()}.`
+      if (status === 'Failed') toast.error(msg); else toast.success(msg)
     }
   }
+  const markAll = (o: Outcome) => setOutcomes(Object.fromEntries(saved.map(s => [s.id, o])))
 
   return (
     <>
-      <div className="crumbs"><Link to={`/projects/${projectId}/tests`}>← Tests</Link></div>
-      <div className="title-row"><h1>{test.data.title}</h1><Badge value={test.data.status} /></div>
+      <PageHeader back={{ to: `${base}/tests`, label: 'Tests' }} title={t.title} badges={<Badge value={t.status} />}
+        actions={editable && (
+          <ConfirmButton label="Delete test" title="Delete this test?" description="Its steps and run history are deleted too." confirmLabel="Delete test"
+            trigger={<Button variant="outline"><Trash2 />Delete</Button>}
+            onConfirm={async () => { if (await run(() => api(`/tests/${testId}`, 'DELETE'))) navigate(`${base}/tests`) }} />
+        )} />
 
-      <Section title="Requirements this test covers">
-        {test.data.requirements.length === 0 && <p className="muted">Not linked to any requirement yet. Its result will not count anywhere until it is.</p>}
-        <div className="row">
-          {test.data.requirements.map(r => (
-            <span key={r.id} className="chip">
-              <Link to={`/projects/${projectId}/requirements/${r.id}`}>{r.title}</Link>
-              {editable && <button className="chip-x" aria-label={`Unlink ${r.title}`} onClick={async () => { await run(() => api(`/tests/${testId}/requirements/${r.id}`, 'DELETE')); test.reload() }}>×</button>}
-            </span>
-          ))}
-        </div>
-        {editable && linkable.length > 0 && (
-          <select style={{ marginTop: 12 }} aria-label="Link a requirement" value="" onChange={async e => {
-            if (e.target.value) { await run(() => api(`/tests/${testId}/requirements/${e.target.value}`, 'POST')); test.reload() }
-          }}>
-            <option value="">Link a requirement…</option>
-            {linkable.map(r => <option key={r.id} value={r.id}>{r.title}</option>)}
-          </select>
-        )}
-      </Section>
-
-      <Section title="Run this test">
-        {saved.length === 0 && <EmptyState title="Nothing to run">Add and save steps first.</EmptyState>}
-        {saved.length > 0 && (
-          <div className="table-wrap"><table>
-            <thead><tr><th>#</th><th>Step</th><th>Result</th><th>Note</th></tr></thead>
-            <tbody>
-              {saved.map((s, i) => (
-                <tr key={s.id}>
-                  <td>{i + 1}</td>
-                  <td>{s.action}{s.expected && <div className="muted">Expected: {s.expected}</div>}</td>
-                  <td>
-                    <select aria-label={`Result of step ${i + 1}`} disabled={!runnable} value={outcomes[s.id] ?? 'NotRun'} onChange={e => setOutcomes({ ...outcomes, [s.id]: e.target.value as Outcome })}>
-                      <option value="NotRun">Not run</option><option value="Passed">Passed</option><option value="Failed">Failed</option>
-                    </select>
-                  </td>
-                  <td><input aria-label={`Note for step ${i + 1}`} disabled={!runnable} placeholder="Optional" value={notes[s.id] ?? ''} onChange={e => setNotes({ ...notes, [s.id]: e.target.value })} /></td>
-                </tr>
-              ))}
-            </tbody>
-          </table></div>
-        )}
-        {runnable
-          ? <div className="row" style={{ marginTop: 12 }}>
-              <button className="btn primary" disabled={saved.length === 0} onClick={submitRun}>Save result</button>
-              <span className="ok-note" role="status">{saved_}</span>
-            </div>
-          : <p className="muted" style={{ marginTop: 12 }}>{readOnlyReason(project)}</p>}
-      </Section>
-
-      <Section title="Steps" actions={editable && <div className="row"><ConfirmButton label="Delete test" confirmLabel="Delete test" onConfirm={async () => { if (await run(() => api(`/tests/${testId}`, 'DELETE'))) navigate(`/projects/${projectId}/tests`) }} /><button className="btn primary" onClick={save} disabled={!title.trim()}>Save steps</button></div>}>
-        <Field label="Test title"><input value={title} disabled={!editable} onChange={e => setTitle(e.target.value)} /></Field>
-        {steps.length === 0 && <EmptyState title="No steps yet">{editable ? 'Add the first step below.' : 'QA adds the steps.'}</EmptyState>}
-        {steps.length > 0 && (
-          <div className="table-wrap"><table>
-            <thead><tr><th>#</th><th>Action</th><th>Expected result</th><th /></tr></thead>
-            <tbody>
-              {steps.map((s, i) => (
-                <tr key={s.id ?? `new-${i}`}>
-                  <td>{i + 1}</td>
-                  <td><input style={{ width: '100%' }} aria-label={`Action of step ${i + 1}`} readOnly={!editable} value={s.action} onChange={e => update(i, { action: e.target.value })} /></td>
-                  <td><input style={{ width: '100%' }} aria-label={`Expected result of step ${i + 1}`} readOnly={!editable} value={s.expected} onChange={e => update(i, { expected: e.target.value })} /></td>
-                  <td className="right">{editable && <>
-                    <button className="btn ghost" onClick={() => move(i, -1)} aria-label={`Move step ${i + 1} up`}>↑</button>
-                    <button className="btn ghost" onClick={() => move(i, 1)} aria-label={`Move step ${i + 1} down`}>↓</button>
-                    <button className="btn ghost danger" onClick={() => setSteps(steps.filter((_, j) => j !== i))}>Remove</button>
-                  </>}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table></div>
-        )}
-        {editable && <button className="btn" style={{ marginTop: 12 }} onClick={() => setSteps([...steps, { action: '', expected: '' }])}>Add step</button>}
-        <ErrorNote error={error} />
-      </Section>
-
-      <Section title="Run history">
-        {runs.data?.length === 0 && <EmptyState title="Not run yet">Saved results appear here.</EmptyState>}
-        {runs.data && runs.data.length > 0 && (
-          <div className="table-wrap"><table><tbody>
-            {runs.data.map(r => (
-              <tr key={r.id}>
-                <td>{new Date(r.executedAt).toLocaleString()}</td><td><Badge value={r.status} /></td>
-                <td className="muted">{r.results.filter(x => x.outcome === 'Failed').map(x => x.note).filter(Boolean).join(' · ')}</td>
-              </tr>
+      <div className="grid gap-4">
+        <Card>
+          <CardHeader><div><CardTitle>Covers</CardTitle><CardDescription>Its latest result counts for each of these requirements</CardDescription></div></CardHeader>
+          <CardContent className="flex flex-wrap items-center gap-2">
+            {t.requirements.length === 0 && <span className="text-sm text-warning">Not linked to any requirement yet. Its result will not count anywhere until it is.</span>}
+            {t.requirements.map(r => (
+              <span key={r.id} className="inline-flex items-center gap-1 rounded-md border bg-muted/40 py-0.5 pl-2 pr-0.5 text-sm">
+                <Link to={`${base}/requirements/${r.id}`} className="hover:underline underline-offset-4">{r.title}</Link>
+                {editable
+                  ? <button className="grid size-5 place-items-center rounded text-muted-foreground hover:bg-danger-soft hover:text-danger" aria-label={`Unlink ${r.title}`}
+                      onClick={async () => { await run(() => api(`/tests/${testId}/requirements/${r.id}`, 'DELETE')); test.reload() }}><X className="size-3.5" /></button>
+                  : <span className="w-1" />}
+              </span>
             ))}
-          </tbody></table></div>
-        )}
-      </Section>
+            {editable && linkable.length > 0 && (
+              <Select aria-label="Link a requirement" value="" onChange={async e => {
+                if (e.target.value) { await run(() => api(`/tests/${testId}/requirements/${e.target.value}`, 'POST')); test.reload() }
+              }}>
+                <option value="">+ Link requirement…</option>
+                {linkable.map(r => <option key={r.id} value={r.id}>{r.title}</option>)}
+              </Select>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <div><CardTitle>Run this test</CardTitle><CardDescription>Mark each step, then save the result</CardDescription></div>
+            {runnable && saved.length > 0 && (
+              <div className="flex gap-1">
+                <Button variant="ghost" size="sm" onClick={() => markAll('Passed')}>All pass</Button>
+                <Button variant="ghost" size="sm" onClick={() => setOutcomes({})}>Reset</Button>
+              </div>
+            )}
+          </CardHeader>
+          {saved.length === 0
+            ? <CardContent><EmptyState title="Nothing to run" className="border-0 py-4">Add and save steps first.</EmptyState></CardContent>
+            : (
+              <ol className="divide-y">
+                {saved.map((s, i) => {
+                  const current = outcomes[s.id] ?? 'NotRun'
+                  return (
+                    <li key={s.id} className="grid gap-3 px-4 py-3 md:grid-cols-[1fr_auto_minmax(0,14rem)] md:items-center">
+                      <div className="flex gap-3">
+                        <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-muted text-2xs font-semibold tabular">{i + 1}</span>
+                        <div><div className="font-medium">{s.action}</div>{s.expected && <div className="text-xs text-muted-foreground">Expected: {s.expected}</div>}</div>
+                      </div>
+                      <div role="radiogroup" aria-label={`Result of step ${i + 1}`} className="inline-flex rounded-md border p-0.5">
+                        {OUTCOMES.map(o => (
+                          <button key={o.value} role="radio" aria-checked={current === o.value} disabled={!runnable}
+                            onClick={() => setOutcomes({ ...outcomes, [s.id]: o.value })}
+                            className={cn('inline-flex h-7 items-center gap-1 rounded px-2.5 text-xs font-medium transition-colors disabled:opacity-60 [&_svg]:size-3.5',
+                              current === o.value ? o.on : 'text-muted-foreground hover:bg-accent')}>
+                            <o.icon />{o.label}
+                          </button>
+                        ))}
+                      </div>
+                      <Input aria-label={`Note for step ${i + 1}`} readOnly={!runnable} placeholder="Note (optional)" value={notes[s.id] ?? ''} onChange={e => setNotes({ ...notes, [s.id]: e.target.value })} />
+                    </li>
+                  )
+                })}
+              </ol>
+            )}
+          {saved.length > 0 && (
+            <div className="flex items-center justify-between gap-3 border-t bg-muted/30 px-4 py-3">
+              {runnable ? <span className="text-xs text-muted-foreground">Steps left as Skip count as not run.</span> : <span className="text-xs text-muted-foreground">{readOnlyReason(project)}</span>}
+              {runnable && <Button onClick={submitRun}>Save result</Button>}
+            </div>
+          )}
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <div><CardTitle>Steps</CardTitle><CardDescription>Ordered actions and their expected results</CardDescription></div>
+            {editable && <Button onClick={save} disabled={!title.trim() || !stepsDirty}>Save steps</Button>}
+          </CardHeader>
+          <CardContent className="grid gap-4">
+            <Field label="Test title"><Input value={title} readOnly={!editable} onChange={e => setTitle(e.target.value)} /></Field>
+            {steps.length === 0 && <p className="text-sm text-muted-foreground">{editable ? 'No steps yet. Add the first one.' : 'No steps yet. QA adds them.'}</p>}
+            {steps.length > 0 && (
+              <div className="-mx-4">
+                <Table>
+                  <THead><TR className="hover:bg-transparent"><TH className="w-10">#</TH><TH>Action</TH><TH>Expected result</TH>{editable && <TH className="w-32" />}</TR></THead>
+                  <TBody>
+                    {steps.map((s, i) => (
+                      <TR key={s.id ?? `new-${i}`}>
+                        <TD className="text-muted-foreground tabular">{i + 1}</TD>
+                        <TD><Input aria-label={`Action of step ${i + 1}`} readOnly={!editable} value={s.action} onChange={e => update(i, { action: e.target.value })} /></TD>
+                        <TD><Input aria-label={`Expected result of step ${i + 1}`} readOnly={!editable} value={s.expected} onChange={e => update(i, { expected: e.target.value })} /></TD>
+                        {editable && (
+                          <TD className="text-right">
+                            <div className="inline-flex">
+                              <Button variant="ghost" size="icon-sm" onClick={() => move(i, -1)} disabled={i === 0} aria-label={`Move step ${i + 1} up`}><ArrowUp /></Button>
+                              <Button variant="ghost" size="icon-sm" onClick={() => move(i, 1)} disabled={i === steps.length - 1} aria-label={`Move step ${i + 1} down`}><ArrowDown /></Button>
+                              <Button variant="ghost-destructive" size="icon-sm" onClick={() => setSteps(steps.filter((_, j) => j !== i))} aria-label={`Remove step ${i + 1}`}><Trash2 /></Button>
+                            </div>
+                          </TD>
+                        )}
+                      </TR>
+                    ))}
+                  </TBody>
+                </Table>
+              </div>
+            )}
+            {editable && <div><Button variant="outline" size="sm" onClick={() => setSteps([...steps, { action: '', expected: '' }])}><Plus />Add step</Button></div>}
+            <ErrorNote error={error} />
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader><CardTitle>Run history</CardTitle></CardHeader>
+          {runs.data?.length === 0 && <CardContent><p className="text-sm text-muted-foreground">Not run yet.</p></CardContent>}
+          {runs.data && runs.data.length > 0 && (
+            <Table>
+              <TBody>
+                {runs.data.map(r => {
+                  const failedNotes = r.results.filter(x => x.outcome === 'Failed').map(x => x.note).filter(Boolean)
+                  return (
+                    <TR key={r.id}>
+                      <TD className="w-44 text-muted-foreground tabular">{new Date(r.executedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</TD>
+                      <TD className="w-28"><Badge value={r.status} /></TD>
+                      <TD className="text-muted-foreground">{failedNotes.join(' · ')}</TD>
+                    </TR>
+                  )
+                })}
+              </TBody>
+            </Table>
+          )}
+        </Card>
+      </div>
     </>
   )
 }
