@@ -42,6 +42,17 @@ export default function TestPage() {
     if (test.data) { setTitle(test.data.title); setSteps(test.data.steps.map(s => ({ ...s }))) }
   }, [test.data])
 
+  // The run form shows the latest recorded run, so a saved result stays visible after saving.
+  const latest = runs.data?.[0]
+  const [shownRun, setShownRun] = useState<string | null>(null)
+  useEffect(() => {
+    if (latest && latest.id !== shownRun) {
+      setShownRun(latest.id)
+      setOutcomes(Object.fromEntries(latest.results.map(r => [r.testStepId, r.outcome])))
+      setNotes(Object.fromEntries(latest.results.map(r => [r.testStepId, r.note])))
+    }
+  }, [latest, shownRun])
+
   if (test.error) return <NotFound />
   if (!test.data) return <Skeleton rows={6} />
   const t = test.data
@@ -64,7 +75,7 @@ export default function TestPage() {
     const results = saved.map(s => ({ stepId: s.id, outcome: outcomes[s.id] ?? 'NotRun', note: notes[s.id] ?? '' }))
     let status = ''
     if (await run(async () => { status = (await api<{ status: string }>(`/tests/${testId}/runs`, 'POST', { results })).status })) {
-      setOutcomes({}); setNotes({}); test.reload(); runs.reload()
+      test.reload(); runs.reload()
       const msg = `Result saved. The test is now ${(STATUS_LABEL[status] ?? status).toLowerCase()}.`
       if (status === 'Failed') toast.error(msg); else toast.success(msg)
     }
@@ -118,11 +129,11 @@ export default function TestPage() {
         {tab === 'run' && <>
         <Card>
           <CardHeader>
-            <div><CardTitle>Run this test</CardTitle><CardDescription>Mark each step, then save the result</CardDescription></div>
+            <div><CardTitle>Run this test</CardTitle><CardDescription>{latest ? `Showing the last run (${new Date(latest.executedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}). Change it and save to record a new run.` : 'Mark each step, then save the result'}</CardDescription></div>
             {runnable && saved.length > 0 && (
               <div className="flex gap-1">
                 <Button variant="ghost" size="sm" onClick={() => markAll('Passed')}>All pass</Button>
-                <Button variant="ghost" size="sm" onClick={() => setOutcomes({})}>Reset</Button>
+                <Button variant="ghost" size="sm" onClick={() => { setOutcomes({}); setNotes({}) }}>Clear all</Button>
               </div>
             )}
           </CardHeader>
@@ -156,7 +167,7 @@ export default function TestPage() {
             )}
           {saved.length > 0 && (
             <div className="flex items-center justify-between gap-3 border-t bg-muted/30 px-4 py-3">
-              {runnable ? <span className="text-xs text-muted-foreground">Steps left as Skip count as not run.</span> : <span className="text-xs text-muted-foreground">{readOnlyReason(project)}</span>}
+              {runnable ? <span className="text-xs text-muted-foreground">Saving always records a new run. Steps left as Skip count as not run.</span> : <span className="text-xs text-muted-foreground">{readOnlyReason(project)}</span>}
               {runnable && <Button onClick={submitRun}>Save result</Button>}
             </div>
           )}
