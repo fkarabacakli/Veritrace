@@ -66,7 +66,7 @@ input[type=checkbox] { height: auto; accent-color: var(--accent); }
 .btn.ghost.danger { color: var(--bad); } .btn.ghost.danger:hover { background: var(--bad-soft); }
 .btn.danger-solid { background: var(--bad); border-color: var(--bad); color: #fff; }
 .btn:disabled { opacity: .5; cursor: not-allowed; }
-.field { display: block; } .field + .field { margin-top: 14px; } .field-label { display: block; font-size: var(--t-sm); font-weight: 600; margin-bottom: 4px; }
+.field { display: block; } .field + .field, form > .field { margin-top: 14px; } .field-label { display: block; font-size: var(--t-sm); font-weight: 600; margin-bottom: 4px; }
 .field input:not([type=checkbox]), .field select { width: 100%; }
 
 /* tables */

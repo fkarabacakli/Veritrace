@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { PRIORITIES, STATUS_LABEL, type Priority } from './api'
 
+/** 1 epic, 2 epics */
+export const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
+
 export function Badge({ value }: { value: string }) {
   return <span className={`badge b-${value}`}><i aria-hidden />{STATUS_LABEL[value] ?? value}</span>
 }

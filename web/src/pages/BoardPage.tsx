@@ -1,7 +1,7 @@
 import { Link, useParams } from 'react-router-dom'
 import { type Requirement, type Summary } from '../api'
 import { useApi, useProject } from '../hooks'
-import { Badge, Skeleton, SummaryBar } from '../ui'
+import { Badge, Skeleton, SummaryBar, plural } from '../ui'
 import NotFound from './NotFound'
 
 interface Board { sprint: { id: string; name: string; state: string }; summary: Summary; requirements: Requirement[] }
@@ -36,7 +36,7 @@ export default function BoardPage() {
               {items.map(r => (
                 <div className="tile" key={r.id}>
                   <Link to={`/projects/${projectId}/requirements/${r.id}`}>{r.title}</Link>
-                  <div className="muted">{r.epicName} · {r.testCount} tests</div>
+                  <div className="muted">{r.epicName} · {plural(r.testCount, 'test')}</div>
                 </div>
               ))}
             </section>

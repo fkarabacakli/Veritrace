@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { api, PRIORITIES, type Epic, type Member, type Priority, type Requirement, type ReqStatus, type Role, type Sprint, type SprintState } from '../api'
 import { useApi, useProject } from '../hooks'
 import { can, ROLE_HELP } from '../permissions'
-import { Badge, ConfirmButton, EmptyState, ErrorNote, Field, InlineEdit, PrioritySelect, Section, Skeleton, SummaryBar, useAction } from '../ui'
+import { Badge, ConfirmButton, EmptyState, ErrorNote, Field, InlineEdit, PrioritySelect, Section, Skeleton, SummaryBar, plural, useAction } from '../ui'
 import NotFound from './NotFound'
 
 type Tab = 'requirements' | 'sprints' | 'history' | 'members'
@@ -105,7 +105,7 @@ function RequirementsTab({ projectId, role, onChange }: { projectId: string; rol
                 <td>{canEpics
                   ? <PrioritySelect label={`Priority of ${ep.name}`} value={ep.priority} onChange={async p => { await run(() => api(`/epics/${ep.id}`, 'PUT', { name: ep.name, description: ep.description, priority: p })); refresh() }} />
                   : <Badge value={ep.priority} />}</td>
-                <td className="muted">{ep.requirementCount} requirements</td>
+                <td className="muted">{plural(ep.requirementCount, 'requirement')}</td>
                 <td className="right">{canEpics && <ConfirmButton label="Delete" confirmLabel="Delete epic and requirements" onConfirm={async () => { await run(() => api(`/epics/${ep.id}`, 'DELETE')); refresh() }} />}</td>
               </tr>
             ))}

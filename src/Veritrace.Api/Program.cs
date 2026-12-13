@@ -74,15 +74,24 @@ if (!string.IsNullOrWhiteSpace(databaseUrl))
 
 app.UseForwardedHeaders();
 app.UseRateLimiter();
+// index.html must always be revalidated (it names the hashed assets); hashed assets never change.
+var staticOptions = new StaticFileOptions
+{
+    OnPrepareResponse = ctx =>
+    {
+        var hashed = ctx.Context.Request.Path.StartsWithSegments("/assets");
+        ctx.Context.Response.Headers.CacheControl = hashed ? "public, max-age=31536000, immutable" : "no-cache";
+    },
+};
 app.UseDefaultFiles();
-app.UseStaticFiles();
+app.UseStaticFiles(staticOptions);
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapEndpoints();
 
 // Unknown API paths are 404, every other path is the React app (client-side routing).
 app.Map("/api/{**rest}", () => Results.NotFound()).AllowAnonymous();
-app.MapFallbackToFile("index.html").AllowAnonymous();
+app.MapFallbackToFile("index.html", staticOptions).AllowAnonymous();
 app.Run();
 
 public partial class Program;

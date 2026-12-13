@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api, type Project } from '../api'
 import { useApi } from '../hooks'
-import { Badge, EmptyState, ErrorNote, Field, Section, Skeleton, useAction } from '../ui'
+import { Badge, EmptyState, ErrorNote, Field, Section, Skeleton, plural, useAction } from '../ui'
 
 export default function Projects() {
   const [showArchived, setShowArchived] = useState(false)
@@ -47,7 +47,7 @@ export default function Projects() {
                     {p.description && <div className="muted">{p.description}</div>}
                   </td>
                   <td><Badge value={p.role} /></td>
-                  <td className="muted">{p.epicCount} epics · {p.requirementCount} requirements</td>
+                  <td className="muted">{plural(p.epicCount, 'epic')} · {plural(p.requirementCount, 'requirement')}</td>
                   <td className="right">
                     {p.role === 'Manager' && (
                       <button className="btn ghost" onClick={async () => { await run(() => api(`/projects/${p.id}/${p.isArchived ? 'unarchive' : 'archive'}`, 'POST')); reload() }}>
