@@ -89,6 +89,22 @@ public class StatusApiTests(ApiFixture fx)
         Assert.Equal("qa", history[0]!["executedBy"]!.GetValue<string>());
     }
 
+    [PostgresFact] public async Task Run_history_numbers_runs_and_shows_each_step_result_and_who_ran_it()
+    {
+        var team = await Team.Create(fx);
+        var req = await team.Requirement(await team.Epic(), "R");
+        var test = await team.Test(req, "T", "first", "second");
+        var steps = await team.StepIds(test);
+        await team.Run(test, steps, "Passed", "Failed");
+        await team.Run(test, steps, "Passed", "Passed");
+
+        var runs = (await team.Pm.Get($"/tests/{test}/runs")).Body!.AsArray();
+        Assert.Equal([2, 1], runs.Select(r => r!["runNumber"]!.GetValue<int>()).ToArray());     // newest first, numbered from 1
+        Assert.All(runs, r => Assert.Equal("qa", r!["executedBy"]!.GetValue<string>()));
+        var firstRun = runs[1]!["results"]!.AsArray();
+        Assert.Equal(["Passed", "Failed"], firstRun.Select(x => x!["outcome"]!.GetValue<string>()).ToArray());
+    }
+
     [PostgresFact] public async Task A_run_must_name_real_steps_of_that_test()
     {
         var team = await Team.Create(fx);

@@ -37,9 +37,14 @@ public class ExecutionEndpoints : IEndpoint
             var tc = await db.TestCases.Include(t => t.Steps)
                 .Include(t => t.Runs).ThenInclude(r => r.Results).AsSplitQuery().FirstOrDefaultAsync(t => t.Id == id);
             if (tc is null) return Results.NotFound();
-            return Results.Ok(tc.Runs.OrderByDescending(r => r.ExecutedAt).Select(r => new
+            var userIds = tc.Runs.Where(r => r.ExecutedByUserId != null).Select(r => r.ExecutedByUserId!.Value).Distinct().ToList();
+            var names = await db.Users.Where(u => userIds.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.Name);
+            var ordered = tc.Runs.OrderBy(r => r.ExecutedAt).Select((r, i) => (Run: r, Number: i + 1)).Reverse().ToList();
+            return Results.Ok(ordered.Select(x => x.Run).Select(r => new
             {
                 r.Id, r.ExecutedAt,
+                RunNumber = ordered.First(o => o.Run.Id == r.Id).Number,
+                ExecutedBy = r.ExecutedByUserId is { } uid ? names.GetValueOrDefault(uid) : null,
                 Status = StatusRules.ForTest(tc.Steps.Select(s => r.Results.FirstOrDefault(x => x.TestStepId == s.Id)?.Outcome ?? StepOutcome.NotRun)),
                 Results = r.Results.Select(x => new { x.TestStepId, x.Outcome, x.Note })
             }));

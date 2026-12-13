@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useOutletContext, useParams } from 'react-router-dom'
-import { ArrowDown, ArrowUp, Check, Minus, Plus, Trash2, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, Check, ChevronRight, Minus, Plus, Trash2, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { api, reqKey, STATUS_LABEL, testKey, type Outcome, type ReqRef, type Requirement, type Step, type TestStatus } from '../api'
 import { useApi } from '../hooks'
@@ -15,7 +15,43 @@ import type { ProjectCtx } from './ProjectTabs'
 import NotFound from './NotFound'
 
 interface TestDetail { id: string; number: number; title: string; description: string; status: TestStatus; requirements: ReqRef[]; steps: (Step & { id: string })[] }
-interface Run { id: string; executedAt: string; status: TestStatus; results: { testStepId: string; outcome: Outcome; note: string }[] }
+interface Run { id: string; runNumber: number; executedBy: string | null; executedAt: string; status: TestStatus; results: { testStepId: string; outcome: Outcome; note: string }[] }
+
+function RunRow({ run, steps, isLatest }: { run: Run; steps: { id: string; action: string; expected: string }[]; isLatest: boolean }) {
+  const [open, setOpen] = useState(isLatest)
+  const outcomeOf = (id: string) => run.results.find(x => x.testStepId === id)
+  const count = (o: Outcome) => steps.filter(st => (outcomeOf(st.id)?.outcome ?? 'NotRun') === o).length
+  return (
+    <li>
+      <button onClick={() => setOpen(!open)} aria-expanded={open} className="flex w-full flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 text-left hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
+        <ChevronRight className={cn('size-4 shrink-0 text-muted-foreground transition-transform', open && 'rotate-90')} />
+        <span className="w-14 font-mono text-xs text-muted-foreground tabular">Run #{run.runNumber}</span>
+        <Badge value={run.status} />
+        <span className="text-xs text-muted-foreground tabular">{count('Passed')} passed · {count('Failed')} failed · {count('NotRun')} not run</span>
+        <span className="ml-auto flex items-center gap-3 text-xs text-muted-foreground">
+          {run.executedBy && <span>{run.executedBy}</span>}
+          <span className="tabular">{new Date(run.executedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</span>
+          {isLatest && <span className="rounded bg-brand/10 px-1.5 py-0.5 font-medium text-brand">Latest</span>}
+        </span>
+      </button>
+      {open && (
+        <ol className="border-t bg-muted/20 px-4 py-2">
+          {steps.map((st, n) => {
+            const res = outcomeOf(st.id)
+            const outcome = res?.outcome ?? 'NotRun'
+            return (
+              <li key={st.id} className="flex items-start gap-3 py-2 text-sm">
+                <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-muted text-2xs font-semibold tabular">{n + 1}</span>
+                <div className="min-w-0 flex-1"><div>{st.action}</div>{res?.note && <div className="mt-0.5 text-xs text-muted-foreground">Note: {res.note}</div>}</div>
+                <Badge value={outcome} className="shrink-0" />
+              </li>
+            )
+          })}
+        </ol>
+      )}
+    </li>
+  )
+}
 
 const OUTCOMES: { value: Outcome; label: string; icon: typeof Check; on: string }[] = [
   { value: 'Passed', label: 'Pass', icon: Check, on: 'bg-success text-white border-success' },
@@ -177,23 +213,12 @@ export default function TestPage() {
         </Card>
 
         <Card>
-          <CardHeader><CardTitle>Run history</CardTitle></CardHeader>
+          <CardHeader><div><CardTitle>Run history</CardTitle><CardDescription>Open a run to see the result of every step</CardDescription></div></CardHeader>
           {runs.data?.length === 0 && <CardContent><p className="text-sm text-muted-foreground">Not run yet.</p></CardContent>}
           {runs.data && runs.data.length > 0 && (
-            <Table>
-              <TBody>
-                {runs.data.map(r => {
-                  const failedNotes = r.results.filter(x => x.outcome === 'Failed').map(x => x.note).filter(Boolean)
-                  return (
-                    <TR key={r.id}>
-                      <TD className="w-48 whitespace-nowrap text-muted-foreground tabular">{new Date(r.executedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</TD>
-                      <TD className="w-28"><Badge value={r.status} /></TD>
-                      <TD className="text-muted-foreground">{failedNotes.join(' · ')}</TD>
-                    </TR>
-                  )
-                })}
-              </TBody>
-            </Table>
+            <ul className="divide-y">
+              {runs.data.map((r, i) => <RunRow key={r.id} run={r} steps={saved} isLatest={i === 0} />)}
+            </ul>
           )}
         </Card>
         </>}
