@@ -165,3 +165,10 @@ main.wide { max-width: none; padding: 0; }
 .auth-foot { margin-top: 18px; color: var(--muted); font-size: var(--t-sm); }
 .pw { position: relative; } .pw input { padding-right: 64px; } .pw .btn { position: absolute; right: 2px; top: 2px; height: calc(var(--ctl) - 4px); }
 @media (max-width: 860px) { .auth { grid-template-columns: 1fr; } .auth-side { display: none; } }
+
+/* demo quick sign-in */
+.demo-box { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--line); }
+.demo-box p { margin: 2px 0 10px; font-size: var(--t-sm); }
+.demo-list { display: grid; gap: 8px; }
+.demo-btn { display: flex; flex-direction: column; align-items: flex-start; gap: 0; height: auto; padding: 8px 12px; text-align: left; white-space: normal; }
+.demo-btn span { font-weight: 650; }

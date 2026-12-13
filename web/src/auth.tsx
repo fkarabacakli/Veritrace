@@ -7,6 +7,7 @@ interface AuthState {
   loading: boolean
   login: (email: string, password: string) => Promise<void>
   register: (name: string, email: string, password: string) => Promise<void>
+  demoLogin: (email: string) => Promise<void>
   logout: () => Promise<void>
 }
 
@@ -25,9 +26,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = useCallback(async (email: string, password: string) => setUser(await api<User>('/auth/login', 'POST', { email, password })), [])
   const register = useCallback(async (name: string, email: string, password: string) => setUser(await api<User>('/auth/register', 'POST', { name, email, password })), [])
+  const demoLogin = useCallback(async (email: string) => setUser(await api<User>('/auth/demo-login', 'POST', { email })), [])
   const logout = useCallback(async () => { await api('/auth/logout', 'POST'); setUser(null) }, [])
 
-  const value = useMemo(() => ({ user, loading, login, register, logout }), [user, loading, login, register, logout])
+  const value = useMemo(() => ({ user, loading, login, register, demoLogin, logout }), [user, loading, login, register, demoLogin, logout])
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }
 

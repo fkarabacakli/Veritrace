@@ -13,6 +13,7 @@ public static class DemoSeed
     public const string ManagerEmail = "pm@veritrace.demo";
     public const string AnalystEmail = "analyst@veritrace.demo";
     public const string QaEmail = "qa@veritrace.demo";
+    public static readonly string[] Emails = [ManagerEmail, AnalystEmail, QaEmail];
 
     public static async Task RunAsync(AppDbContext db, string password)
     {

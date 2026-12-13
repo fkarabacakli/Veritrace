@@ -9,6 +9,8 @@ namespace Veritrace.Api.Features.Auth;
 public record RegisterInput(string? Name, string? Email, string? Password);
 public record LoginInput(string? Email, string? Password);
 public record UserDto(Guid Id, string Name, string Email);
+public record DemoLoginInput(string? Email);
+public record DemoAccount(string Role, string Email, string Description);
 
 public class AuthEndpoints : IEndpoint
 {
@@ -43,6 +45,33 @@ public class AuthEndpoints : IEndpoint
             return Results.Ok(new UserDto(user.Id, user.Name, user.Email));
         }).AllowAnonymous().RequireRateLimiting("auth");
 
+        // One-click sign-in for the demo users. Only exists when demo data is enabled (DEMO_PASSWORD set).
+        // No password travels to the browser: the server signs the session itself, and only for the three demo emails.
+        g.MapGet("demo", async (AppDbContext db) =>
+        {
+            if (!DemoEnabled || !await db.Users.AnyAsync(u => u.Email == DemoSeed.ManagerEmail)) return Results.Ok(new { enabled = false, accounts = Array.Empty<DemoAccount>() });
+            return Results.Ok(new
+            {
+                enabled = true,
+                accounts = new[]
+                {
+                    new DemoAccount("Manager", DemoSeed.ManagerEmail, "Creates epics and sprints, manages members"),
+                    new DemoAccount("Analyst", DemoSeed.AnalystEmail, "Writes requirements and acceptance criteria"),
+                    new DemoAccount("QA", DemoSeed.QaEmail, "Writes and runs test cases"),
+                },
+            });
+        }).AllowAnonymous();
+
+        g.MapPost("demo-login", async (AppDbContext db, TokenService tokens, HttpContext http, DemoLoginInput input) =>
+        {
+            var email = input.Email?.Trim().ToLowerInvariant();
+            if (!DemoEnabled || email is null || !DemoSeed.Emails.Contains(email)) return Results.NotFound();
+            var user = await db.Users.FirstOrDefaultAsync(u => u.Email == email);
+            if (user is null) return Results.NotFound();
+            SetCookie(http, tokens, user);
+            return Results.Ok(new UserDto(user.Id, user.Name, user.Email));
+        }).AllowAnonymous().RequireRateLimiting("auth");
+
         g.MapPost("logout", (HttpContext http) =>
         {
             http.Response.Cookies.Delete(TokenService.CookieName);
@@ -56,6 +85,8 @@ public class AuthEndpoints : IEndpoint
             return u is null ? Results.Unauthorized() : Results.Ok(u);
         });
     }
+
+    static bool DemoEnabled => !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("DEMO_PASSWORD"));
 
     static string? NormalizeEmail(string? raw)
     {
