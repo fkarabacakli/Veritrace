@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Veritrace.Api.Common;
+using Veritrace.Api.Common.Auth;
 using Veritrace.Api.Domain;
 
 namespace Veritrace.Api.Features.Epics;
@@ -14,7 +15,8 @@ public class EpicEndpoints : IEndpoint
         app.MapGet("/api/projects/{projectId:guid}/epics", async (AppDbContext db, Guid projectId) =>
             await db.Epics.Where(e => e.ProjectId == projectId).OrderBy(e => e.Name)
                 .Select(e => new EpicDto(e.Id, e.ProjectId, e.Name, e.Description, e.Priority, e.Requirements.Count))
-                .ToListAsync());
+                .ToListAsync())
+            .Require(Resource.Project, Perm.Read, "projectId");
 
         app.MapPost("/api/projects/{projectId:guid}/epics", async (AppDbContext db, Guid projectId, EpicInput input) =>
         {
@@ -24,7 +26,7 @@ public class EpicEndpoints : IEndpoint
             db.Epics.Add(e);
             await db.SaveChangesAsync();
             return Results.Created($"/api/epics/{e.Id}", new EpicDto(e.Id, e.ProjectId, e.Name, e.Description, e.Priority, 0));
-        });
+        }).Require(Resource.Project, Perm.ManageEpics, "projectId");
 
         app.MapPut("/api/epics/{id:guid}", async (AppDbContext db, Guid id, EpicInput input) =>
         {
@@ -36,12 +38,12 @@ public class EpicEndpoints : IEndpoint
             if (input.Priority is { } p) e.Priority = p;
             await db.SaveChangesAsync();
             return Results.NoContent();
-        });
+        }).Require(Resource.Epic, Perm.ManageEpics);
 
         app.MapDelete("/api/epics/{id:guid}", async (AppDbContext db, Guid id) =>
         {
             var n = await db.Epics.Where(e => e.Id == id).ExecuteDeleteAsync();
             return n == 0 ? Results.NotFound() : Results.NoContent();
-        });
+        }).Require(Resource.Epic, Perm.ManageEpics);
     }
 }

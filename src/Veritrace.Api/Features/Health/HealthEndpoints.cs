@@ -8,7 +8,7 @@ public class HealthEndpoints : IEndpoint
     public void Map(IEndpointRouteBuilder app)
     {
         // Liveness: process is up. Registered before any auth.
-        app.MapGet("/healthz", () => Results.Ok(new { status = "ok" }));
+        app.MapGet("/healthz", () => Results.Ok(new { status = "ok" })).AllowAnonymous();
 
         // Readiness: DB reachable (when configured).
         app.MapGet("/readyz", async (IServiceProvider sp, CancellationToken ct) =>
@@ -18,6 +18,6 @@ public class HealthEndpoints : IEndpoint
             return await db.Database.CanConnectAsync(ct)
                 ? Results.Ok(new { status = "ready", db = "ok" })
                 : Results.Json(new { status = "not ready", db = "down" }, statusCode: 503);
-        });
+        }).AllowAnonymous();
     }
 }

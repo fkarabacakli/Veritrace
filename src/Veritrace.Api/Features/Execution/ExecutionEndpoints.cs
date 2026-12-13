@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Veritrace.Api.Common;
+using Veritrace.Api.Common.Auth;
 using Veritrace.Api.Domain;
 
 namespace Veritrace.Api.Features.Execution;
@@ -12,7 +13,7 @@ public class ExecutionEndpoints : IEndpoint
     public void Map(IEndpointRouteBuilder app)
     {
         // Records one run. Steps left out count as not run.
-        app.MapPost("/api/tests/{id:guid}/runs", async (AppDbContext db, Guid id, RunInput input) =>
+        app.MapPost("/api/tests/{id:guid}/runs", async (AppDbContext db, HttpContext http, Guid id, RunInput input) =>
         {
             var tc = await db.TestCases.Include(t => t.Steps).FirstOrDefaultAsync(t => t.Id == id);
             if (tc is null) return Results.NotFound();
@@ -20,7 +21,7 @@ public class ExecutionEndpoints : IEndpoint
             var valid = tc.Steps.Select(s => s.Id).ToHashSet();
             if (input.Results.Any(r => !valid.Contains(r.StepId))) return Support.Invalid("results", "Unknown step.");
 
-            var run = new TestRun { TestCaseId = id };
+            var run = new TestRun { TestCaseId = id, ExecutedByUserId = http.User.Id() };
             foreach (var r in input.Results)
                 run.Results.Add(new StepResult { TestStepId = r.StepId, Outcome = r.Outcome, Note = r.Note?.Trim() ?? "" });
             db.TestRuns.Add(run);
@@ -29,7 +30,7 @@ public class ExecutionEndpoints : IEndpoint
             var status = StatusRules.ForTest(tc.Steps.Select(s =>
                 run.Results.FirstOrDefault(x => x.TestStepId == s.Id)?.Outcome ?? StepOutcome.NotRun));
             return Results.Created($"/api/tests/{id}/runs/{run.Id}", new { run.Id, run.ExecutedAt, Status = status });
-        });
+        }).Require(Resource.TestCase, Perm.RunTests);
 
         app.MapGet("/api/tests/{id:guid}/runs", async (AppDbContext db, Guid id) =>
         {
@@ -42,7 +43,7 @@ public class ExecutionEndpoints : IEndpoint
                 Status = StatusRules.ForTest(tc.Steps.Select(s => r.Results.FirstOrDefault(x => x.TestStepId == s.Id)?.Outcome ?? StepOutcome.NotRun)),
                 Results = r.Results.Select(x => new { x.TestStepId, x.Outcome, x.Note })
             }));
-        });
+        }).Require(Resource.TestCase, Perm.Read);
 
         // Project-wide recent activity.
         app.MapGet("/api/projects/{projectId:guid}/history", async (AppDbContext db, Guid projectId, int? take) =>
@@ -52,9 +53,11 @@ public class ExecutionEndpoints : IEndpoint
                 .Select(r => new
                 {
                     r.Id, r.ExecutedAt, r.TestCaseId,
+                    ExecutedBy = db.Users.Where(u => u.Id == r.ExecutedByUserId).Select(u => u.Name).FirstOrDefault(),
                     TestTitle = db.TestCases.Where(t => t.Id == r.TestCaseId).Select(t => t.Title).First(),
                     Failed = r.Results.Count(x => x.Outcome == StepOutcome.Failed),
                     Passed = r.Results.Count(x => x.Outcome == StepOutcome.Passed)
-                }).ToListAsync());
+                }).ToListAsync())
+            .Require(Resource.Project, Perm.Read, "projectId");
     }
 }

@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Veritrace.Api.Common;
+using Veritrace.Api.Common.Auth;
 using Veritrace.Api.Domain;
 
 namespace Veritrace.Api.Features.TestCases;
@@ -14,7 +15,8 @@ public class TestCaseEndpoints : IEndpoint
         app.MapGet("/api/requirements/{requirementId:guid}/tests", async (AppDbContext db, Guid requirementId) =>
             (await db.TestCases.Where(t => t.RequirementId == requirementId)
                 .Include(t => t.Steps).Include(t => t.Runs).ThenInclude(r => r.Results).AsSplitQuery().ToListAsync())
-            .Select(t => new { t.Id, t.Title, Status = StatusRules.ForTestCase(t), StepCount = t.Steps.Count }));
+            .Select(t => new { t.Id, t.Title, Status = StatusRules.ForTestCase(t), StepCount = t.Steps.Count }))
+            .Require(Resource.Requirement, Perm.Read, "requirementId");
 
         app.MapGet("/api/tests/{id:guid}", async (AppDbContext db, Guid id) =>
         {
@@ -25,7 +27,7 @@ public class TestCaseEndpoints : IEndpoint
                 t.Id, t.RequirementId, t.Title, t.Description, Status = StatusRules.ForTestCase(t),
                 Steps = t.Steps.OrderBy(s => s.Order).Select(s => new { s.Id, s.Order, s.Action, s.Expected })
             });
-        });
+        }).Require(Resource.TestCase, Perm.Read);
 
         app.MapPost("/api/requirements/{requirementId:guid}/tests", async (AppDbContext db, Guid requirementId, TestCaseInput input) =>
         {
@@ -36,7 +38,7 @@ public class TestCaseEndpoints : IEndpoint
             db.TestCases.Add(t);
             await db.SaveChangesAsync();
             return Results.Created($"/api/tests/{t.Id}", new { t.Id, t.Title });
-        });
+        }).Require(Resource.Requirement, Perm.WriteTests, "requirementId");
 
         // Steps keep their ids when the client sends them, so past results stay attached.
         app.MapPut("/api/tests/{id:guid}", async (AppDbContext db, Guid id, TestCaseInput input) =>
@@ -49,7 +51,7 @@ public class TestCaseEndpoints : IEndpoint
             if (input.Steps is not null) ApplySteps(db, t, input.Steps);
             await db.SaveChangesAsync();
             return Results.NoContent();
-        });
+        }).Require(Resource.TestCase, Perm.WriteTests);
 
         app.MapPost("/api/tests/{id:guid}/copy", async (AppDbContext db, Guid id) =>
         {
@@ -61,10 +63,11 @@ public class TestCaseEndpoints : IEndpoint
             db.TestCases.Add(copy);
             await db.SaveChangesAsync();
             return Results.Created($"/api/tests/{copy.Id}", new { copy.Id, copy.Title });
-        });
+        }).Require(Resource.TestCase, Perm.WriteTests);
 
         app.MapDelete("/api/tests/{id:guid}", async (AppDbContext db, Guid id) =>
-            await db.TestCases.Where(t => t.Id == id).ExecuteDeleteAsync() == 0 ? Results.NotFound() : Results.NoContent());
+            await db.TestCases.Where(t => t.Id == id).ExecuteDeleteAsync() == 0 ? Results.NotFound() : Results.NoContent())
+            .Require(Resource.TestCase, Perm.WriteTests);
     }
 
     static void ApplySteps(AppDbContext db, TestCase t, List<StepInput>? steps)

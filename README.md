@@ -19,6 +19,12 @@ Epic → requirement → test case → step → result. When QA records a result
 
 The test status comes from the **latest run**. The rules live in `src/Veritrace.Api/Domain/StatusRules.cs` and are covered by `tests/Veritrace.Tests`.
 
+## Login and roles
+Own email + password login (the platform has no SSO). Passwords: PBKDF2-SHA256, 210k iterations, random salt.
+The session is a JWT (HS256, 7 days, no refresh token) in an HttpOnly, SameSite=Lax cookie; `Secure` is set behind HTTPS.
+Roles are per project: **Manager** (everything), **Analyst** (requirements), **QA** (test cases and runs).
+A user who is not a member gets 404, a member with too weak a role gets 403. Rules: `Common/Auth/Permissions.cs`.
+
 ## Stack
 - .NET 10, ASP.NET Core Minimal API, vertical slices (`Features/<Area>/`), EF Core + PostgreSQL
 - React + TypeScript (Vite) in `web/`, served by the API as static files (one service)
@@ -37,6 +43,7 @@ Tables are created on first start.
 |---|---|
 | `PORT` | listen port, default 8080 |
 | `DATABASE_URL` | `postgres://user:pass@host:port/db` or an Npgsql connection string |
+| `JWT_SECRET` | signing key for session tokens (32+ random characters). If unset, a random key is used and everyone is signed out on restart |
 
 No secrets are stored in the repo.
 

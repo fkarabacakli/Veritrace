@@ -6,3 +6,4 @@ obj/
 *.user
 node_modules/
 src/Veritrace.Api/wwwroot/
+.claude/

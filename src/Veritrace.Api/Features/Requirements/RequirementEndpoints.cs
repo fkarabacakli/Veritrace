@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Veritrace.Api.Common;
+using Veritrace.Api.Common.Auth;
 using Veritrace.Api.Domain;
 
 namespace Veritrace.Api.Features.Requirements;
@@ -24,7 +25,7 @@ public class RequirementEndpoints : IEndpoint
             var dtos = list.Select(r => r.ToDto());
             if (status is { } st) dtos = dtos.Where(d => d.Status == st);
             return dtos.ToList();
-        });
+        }).Require(Resource.Project, Perm.Read, "projectId");
 
         app.MapGet("/api/requirements/{id:guid}", async (AppDbContext db, Guid id) =>
             await db.Requirements.Include(r => r.Epic).Where(r => r.Id == id).WithTestGraph().FirstOrDefaultAsync()
@@ -32,7 +33,8 @@ public class RequirementEndpoints : IEndpoint
                 {
                     Requirement = r.ToDto(),
                     Tests = r.TestCases.Select(t => new { t.Id, t.Title, Status = StatusRules.ForTestCase(t), StepCount = t.Steps.Count })
-                }) : Results.NotFound());
+                }) : Results.NotFound())
+            .Require(Resource.Requirement, Perm.Read);
 
         app.MapPost("/api/epics/{epicId:guid}/requirements", async (AppDbContext db, Guid epicId, RequirementInput input) =>
         {
@@ -46,7 +48,7 @@ public class RequirementEndpoints : IEndpoint
             db.Requirements.Add(r);
             await db.SaveChangesAsync();
             return Results.Created($"/api/requirements/{r.Id}", r.ToDto());
-        });
+        }).Require(Resource.Epic, Perm.WriteRequirements, "epicId");
 
         app.MapPut("/api/requirements/{id:guid}", async (AppDbContext db, Guid id, RequirementInput input) =>
         {
@@ -60,9 +62,10 @@ public class RequirementEndpoints : IEndpoint
             r.UpdatedAt = DateTime.UtcNow;
             await db.SaveChangesAsync();
             return Results.NoContent();
-        });
+        }).Require(Resource.Requirement, Perm.WriteRequirements);
 
         app.MapDelete("/api/requirements/{id:guid}", async (AppDbContext db, Guid id) =>
-            await db.Requirements.Where(r => r.Id == id).ExecuteDeleteAsync() == 0 ? Results.NotFound() : Results.NoContent());
+            await db.Requirements.Where(r => r.Id == id).ExecuteDeleteAsync() == 0 ? Results.NotFound() : Results.NoContent())
+            .Require(Resource.Requirement, Perm.WriteRequirements);
     }
 }

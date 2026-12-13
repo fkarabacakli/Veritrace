@@ -1,10 +1,27 @@
 namespace Veritrace.Api.Domain;
 
+public enum Role { Manager, Analyst, QA }
 public enum Priority { Low, Medium, High, Critical }
 public enum SprintState { Planned, Active, Completed }
 public enum StepOutcome { NotRun, Passed, Failed }
 public enum TestStatus { NotRun, Passed, Failed }
 public enum RequirementStatus { WaitingForTests, Verified, Failed }
+
+public class User
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public required string Email { get; set; }
+    public required string Name { get; set; }
+    public required string PasswordHash { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+}
+
+public class ProjectMember
+{
+    public Guid ProjectId { get; set; }
+    public Guid UserId { get; set; }
+    public Role Role { get; set; }
+}
 
 public class Project
 {
@@ -76,6 +93,7 @@ public class TestRun
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid TestCaseId { get; set; }
     public DateTime ExecutedAt { get; set; } = DateTime.UtcNow;
+    public Guid? ExecutedByUserId { get; set; }
     public List<StepResult> Results { get; set; } = [];
 }
 

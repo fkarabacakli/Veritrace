@@ -5,6 +5,8 @@ namespace Veritrace.Api.Common;
 
 public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
 {
+    public DbSet<User> Users => Set<User>();
+    public DbSet<ProjectMember> ProjectMembers => Set<ProjectMember>();
     public DbSet<Project> Projects => Set<Project>();
     public DbSet<Epic> Epics => Set<Epic>();
     public DbSet<Requirement> Requirements => Set<Requirement>();
@@ -25,6 +27,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         b.Entity<TestRun>().HasOne<TestCase>().WithMany(t => t.Runs).HasForeignKey(r => r.TestCaseId).OnDelete(DeleteBehavior.Cascade);
         b.Entity<StepResult>().HasOne<TestRun>().WithMany(r => r.Results).HasForeignKey(s => s.TestRunId).OnDelete(DeleteBehavior.Cascade);
         b.Entity<StepResult>().HasOne<TestStep>().WithMany().HasForeignKey(s => s.TestStepId).OnDelete(DeleteBehavior.Cascade);
+
+        b.Entity<User>().HasIndex(u => u.Email).IsUnique();
+        b.Entity<ProjectMember>().HasKey(m => new { m.ProjectId, m.UserId });
+        b.Entity<ProjectMember>().HasOne<Project>().WithMany().HasForeignKey(m => m.ProjectId).OnDelete(DeleteBehavior.Cascade);
+        b.Entity<ProjectMember>().HasOne<User>().WithMany().HasForeignKey(m => m.UserId).OnDelete(DeleteBehavior.Cascade);
+        b.Entity<ProjectMember>().Property(m => m.Role).HasConversion<string>();
 
         b.Entity<Epic>().Property(e => e.Priority).HasConversion<string>();
         b.Entity<Requirement>().Property(e => e.Priority).HasConversion<string>();

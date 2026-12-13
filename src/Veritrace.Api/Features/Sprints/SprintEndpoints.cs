@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Veritrace.Api.Common;
+using Veritrace.Api.Common.Auth;
 using Veritrace.Api.Domain;
 
 namespace Veritrace.Api.Features.Sprints;
@@ -21,7 +22,7 @@ public class SprintEndpoints : IEndpoint
                 s.Id, s.Name, s.StartDate, s.EndDate, s.State,
                 Summary = StatusRules.ForSprint(s.Requirements.Select(StatusRules.ForRequirement))
             });
-        });
+        }).Require(Resource.Project, Perm.Read, "projectId");
 
         app.MapPost("/api/projects/{projectId:guid}/sprints", async (AppDbContext db, Guid projectId, SprintInput input) =>
         {
@@ -31,7 +32,7 @@ public class SprintEndpoints : IEndpoint
             db.Sprints.Add(s);
             await db.SaveChangesAsync();
             return Results.Created($"/api/sprints/{s.Id}", new { s.Id, s.Name, s.State });
-        });
+        }).Require(Resource.Project, Perm.ManageSprints, "projectId");
 
         app.MapPut("/api/sprints/{id:guid}", async (AppDbContext db, Guid id, SprintInput input) =>
         {
@@ -44,7 +45,7 @@ public class SprintEndpoints : IEndpoint
             if (input.State is { } st) s.State = st;
             await db.SaveChangesAsync();
             return Results.NoContent();
-        });
+        }).Require(Resource.Sprint, Perm.ManageSprints);
 
         // A requirement may only join a sprint of its own project.
         app.MapPost("/api/sprints/{id:guid}/requirements/{requirementId:guid}", async (AppDbContext db, Guid id, Guid requirementId) =>
@@ -56,7 +57,7 @@ public class SprintEndpoints : IEndpoint
             r.SprintId = s.Id;
             await db.SaveChangesAsync();
             return Results.NoContent();
-        });
+        }).Require(Resource.Sprint, Perm.ManageSprints);
 
         app.MapDelete("/api/sprints/{id:guid}/requirements/{requirementId:guid}", async (AppDbContext db, Guid id, Guid requirementId) =>
         {
@@ -65,7 +66,7 @@ public class SprintEndpoints : IEndpoint
             r.SprintId = null;
             await db.SaveChangesAsync();
             return Results.NoContent();
-        });
+        }).Require(Resource.Sprint, Perm.ManageSprints);
 
         // Board: live status, derived from the latest results every time it is read.
         app.MapGet("/api/sprints/{id:guid}/board", async (AppDbContext db, Guid id) =>
@@ -80,6 +81,6 @@ public class SprintEndpoints : IEndpoint
                 Summary = StatusRules.ForSprint(dtos.Select(d => d.Status)),
                 Requirements = dtos
             });
-        });
+        }).Require(Resource.Sprint, Perm.Read);
     }
 }
