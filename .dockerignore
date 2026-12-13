@@ -1,0 +1,8 @@
+.git
+.env*
+.local.env
+**/bin
+**/obj
+tests
+*.md
+.vibehub/samples/
