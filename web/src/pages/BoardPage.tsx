@@ -4,7 +4,7 @@ import { useApi, useProject } from '../hooks'
 import { Badge, Skeleton, SummaryBar, plural } from '../ui'
 import NotFound from './NotFound'
 
-interface Board { sprint: { id: string; name: string; state: string }; summary: Summary; requirements: Requirement[] }
+interface Board { sprint: { id: string; name: string; goal: string; state: string }; summary: Summary; requirements: Requirement[] }
 
 const COLUMNS = [
   { key: 'WaitingForTests', title: 'Waiting for tests' },
@@ -24,6 +24,7 @@ export default function BoardPage() {
     <>
       <div className="crumbs"><Link to={`/projects/${projectId}/sprints`}>← Sprints</Link></div>
       <div className="title-row"><h1>{data.sprint.name}</h1><Badge value={data.sprint.state} /></div>
+      {data.sprint.goal && <p><strong>Goal:</strong> {data.sprint.goal}</p>}
       <p className="muted" aria-live="polite">Live board. Updates every few seconds.</p>
       <SummaryBar s={data.summary} />
       <div className="cols">

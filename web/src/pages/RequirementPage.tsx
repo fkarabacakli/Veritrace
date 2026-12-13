@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api, type Priority, type Requirement, type TestRow } from '../api'
 import { useApi, useProject } from '../hooks'
-import { can } from '../permissions'
+import { can, readOnlyReason, writeRole } from '../permissions'
 import { Badge, ConfirmButton, EmptyState, ErrorNote, Field, PrioritySelect, Section, Skeleton, useAction } from '../ui'
 import NotFound from './NotFound'
 
@@ -36,8 +36,8 @@ export default function RequirementPage() {
     : count('Failed') > 0 ? `${count('Failed')} of ${n} tests failed.`
     : count('Passed') === n ? `All ${n} tests passed.`
     : `${count('NotRun')} of ${n} tests not run yet.`
-  const editReq = can(project.role, 'WriteRequirements')
-  const editTests = can(project.role, 'WriteTests')
+  const editReq = can(writeRole(project), 'WriteRequirements')
+  const editTests = can(writeRole(project), 'WriteTests')
 
   return (
     <>
@@ -87,7 +87,7 @@ export default function RequirementPage() {
             {editReq ? <PrioritySelect value={priority} onChange={setPriority} /> : <Badge value={priority} />}
             {editReq
               ? <button className="btn primary" disabled={!title.trim()}>Save changes</button>
-              : <span className="muted">Your role ({project.role}) can read this requirement but not edit it.</span>}
+              : <span className="muted">{readOnlyReason(project)}</span>}
             {editReq && <ConfirmButton label="Delete requirement" confirmLabel="Delete" onConfirm={async () => {
               if (await run(() => api(`/requirements/${r.id}`, 'DELETE'))) navigate(`/projects/${projectId}/requirements`)
             }} />}

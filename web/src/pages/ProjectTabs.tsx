@@ -2,19 +2,21 @@ import { useState } from 'react'
 import { Link, useOutletContext } from 'react-router-dom'
 import { api, PRIORITIES, type Epic, type Member, type Priority, type Project, type Requirement, type ReqStatus, type Role, type Sprint, type SprintState } from '../api'
 import { useApi } from '../hooks'
-import { can, ROLE_HELP } from '../permissions'
+import { can, ROLE_HELP, writeRole } from '../permissions'
 import { Badge, ConfirmButton, EmptyState, ErrorNote, Field, InlineEdit, PrioritySelect, Section, Skeleton, SummaryBar, plural, useAction } from '../ui'
+
+const closed = (s: Sprint) => s.state === 'Completed'
 
 export interface ProjectCtx { project: Project; reload: () => void; reloadSprints: () => void }
 const useCtx = () => useOutletContext<ProjectCtx>()
 
 export function RequirementsPage() {
   const { project, reload } = useCtx()
-  return <><h1>Requirements</h1><RequirementsTab projectId={project.id} role={project.role} onChange={reload} /></>
+  return <><h1>Requirements</h1><RequirementsTab projectId={project.id} role={writeRole(project)} onChange={reload} /></>
 }
 export function SprintsPage() {
   const { project, reloadSprints } = useCtx()
-  return <><h1>Sprints</h1><SprintsTab projectId={project.id} role={project.role} onChange={reloadSprints} /></>
+  return <><h1>Sprints</h1><SprintsTab projectId={project.id} role={writeRole(project)} onChange={reloadSprints} /></>
 }
 export function HistoryPage() {
   const { project } = useCtx()
@@ -22,10 +24,10 @@ export function HistoryPage() {
 }
 export function MembersPage() {
   const { project } = useCtx()
-  return <><h1>Members</h1><MembersTab projectId={project.id} role={project.role} /></>
+  return <><h1>Members</h1><MembersTab projectId={project.id} role={writeRole(project)} /></>
 }
 
-function RequirementsTab({ projectId, role, onChange }: { projectId: string; role: Role; onChange: () => void }) {
+function RequirementsTab({ projectId, role, onChange }: { projectId: string; role: Role | undefined; onChange: () => void }) {
   const [epicId, setEpicId] = useState('')
   const [status, setStatus] = useState('')
   const [priority, setPriority] = useState('')
@@ -141,13 +143,14 @@ function RequirementsTab({ projectId, role, onChange }: { projectId: string; rol
   )
 }
 
-function SprintsTab({ projectId, role, onChange }: { projectId: string; role: Role; onChange: () => void }) {
+function SprintsTab({ projectId, role, onChange }: { projectId: string; role: Role | undefined; onChange: () => void }) {
   const sprints = useApi<Sprint[]>(`/projects/${projectId}/sprints`)
   const reqs = useApi<Requirement[]>(`/projects/${projectId}/requirements`)
   const { error, run } = useAction()
   const [name, setName] = useState('')
   const [start, setStart] = useState('')
   const [end, setEnd] = useState('')
+  const [goal, setGoal] = useState('')
   const [showNew, setShowNew] = useState(false)
   const canSprints = can(role, 'ManageSprints')
   const refresh = () => { sprints.reload(); reqs.reload(); onChange() }
@@ -164,11 +167,12 @@ function SprintsTab({ projectId, role, onChange }: { projectId: string; role: Ro
         <Section title="New sprint">
           <form className="row" style={{ alignItems: 'flex-end' }} onSubmit={async e => {
             e.preventDefault()
-            if (await run(() => api(`/projects/${projectId}/sprints`, 'POST', { name, startDate: start || null, endDate: end || null }))) { setName(''); setStart(''); setEnd(''); setShowNew(false); refresh() }
+            if (await run(() => api(`/projects/${projectId}/sprints`, 'POST', { name, goal, startDate: start || null, endDate: end || null }))) { setName(''); setGoal(''); setStart(''); setEnd(''); setShowNew(false); refresh() }
           }}>
             <div className="grow"><Field label="Name"><input value={name} onChange={e => setName(e.target.value)} /></Field></div>
             <Field label="Start"><input type="date" value={start} onChange={e => setStart(e.target.value)} /></Field>
             <Field label="End"><input type="date" value={end} onChange={e => setEnd(e.target.value)} /></Field>
+            <div className="grow"><Field label="Goal (optional)"><input value={goal} onChange={e => setGoal(e.target.value)} /></Field></div>
             <button className="btn primary" disabled={!name.trim()}>Create sprint</button>
           </form>
           <ErrorNote error={error} />
@@ -183,12 +187,14 @@ function SprintsTab({ projectId, role, onChange }: { projectId: string; role: Ro
           <Section key={s.id} title={s.name} actions={
             <div className="row">
               {canSprints
-                ? <select aria-label={`State of ${s.name}`} value={s.state} onChange={async e => { await run(() => api(`/sprints/${s.id}`, 'PUT', { name: s.name, startDate: s.startDate, endDate: s.endDate, state: e.target.value as SprintState })); refresh() }}>
+                ? <select aria-label={`State of ${s.name}`} value={s.state} onChange={async e => { await run(() => api(`/sprints/${s.id}`, 'PUT', { name: s.name, goal: s.goal, startDate: s.startDate, endDate: s.endDate, state: e.target.value as SprintState })); refresh() }}>
                     {['Planned', 'Active', 'Completed'].map(x => <option key={x}>{x}</option>)}</select>
                 : <Badge value={s.state} />}
               <Link className="btn" to={`/projects/${projectId}/sprints/${s.id}`}>Open board</Link>
             </div>}>
+            {s.goal && <p><strong>Goal:</strong> {s.goal}</p>}
             <p className="muted">{s.startDate ?? 'No start'} → {s.endDate ?? 'No end'}</p>
+            {closed(s) && <p className="muted">This sprint is completed and read-only. Reopen it to change its requirements.</p>}
             <SummaryBar s={s.summary} />
             {inSprint.length === 0 && <p className="muted" style={{ marginTop: 12 }}>No requirements in this sprint.</p>}
             {inSprint.length > 0 && (
@@ -197,12 +203,12 @@ function SprintsTab({ projectId, role, onChange }: { projectId: string; role: Ro
                   <tr key={r.id}>
                     <td><Link to={`/projects/${projectId}/requirements/${r.id}`}>{r.title}</Link></td>
                     <td><Badge value={r.status} /></td>
-                    <td className="right">{canSprints && <button className="btn ghost danger" onClick={async () => { await run(() => api(`/sprints/${s.id}/requirements/${r.id}`, 'DELETE')); refresh() }}>Remove</button>}</td>
+                    <td className="right">{canSprints && !closed(s) && <button className="btn ghost danger" onClick={async () => { await run(() => api(`/sprints/${s.id}/requirements/${r.id}`, 'DELETE')); refresh() }}>Remove</button>}</td>
                   </tr>
                 ))}
               </tbody></table></div>
             )}
-            {canSprints && (
+            {canSprints && !closed(s) && (
               <select style={{ marginTop: 12 }} aria-label={`Add requirement to ${s.name}`} value="" onChange={async e => {
                 if (e.target.value) { await run(() => api(`/sprints/${s.id}/requirements/${e.target.value}`, 'POST')); refresh() }
               }}>
@@ -243,7 +249,7 @@ function HistoryTab({ projectId }: { projectId: string }) {
   )
 }
 
-function MembersTab({ projectId, role }: { projectId: string; role: Role }) {
+function MembersTab({ projectId, role }: { projectId: string; role: Role | undefined }) {
   const members = useApi<Member[]>(`/projects/${projectId}/members`)
   const { error, run } = useAction()
   const [email, setEmail] = useState('')

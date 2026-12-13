@@ -63,6 +63,7 @@ public class Sprint
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid ProjectId { get; set; }
     public required string Name { get; set; }
+    public string Goal { get; set; } = "";
     public DateOnly? StartDate { get; set; }
     public DateOnly? EndDate { get; set; }
     public SprintState State { get; set; } = SprintState.Planned;

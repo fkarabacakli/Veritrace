@@ -63,7 +63,7 @@ public class ProjectEndpoints : IEndpoint
         g.MapPost("{id:guid}/archive", (AppDbContext db, Guid id) => SetArchived(db, id, true))
             .Require(Resource.Project, Perm.ManageProject);
         g.MapPost("{id:guid}/unarchive", (AppDbContext db, Guid id) => SetArchived(db, id, false))
-            .Require(Resource.Project, Perm.ManageProject);
+            .Require(Resource.Project, Perm.ManageProject, allowWhenArchived: true);
     }
 
     static async Task<IResult> SetArchived(AppDbContext db, Guid id, bool archived)

@@ -14,7 +14,7 @@ export interface Requirement {
   acceptanceCriteria: string; priority: Priority; status: ReqStatus; testCount: number
 }
 export interface Summary { total: number; verified: number; failed: number; waiting: number }
-export interface Sprint { id: string; name: string; startDate: string | null; endDate: string | null; state: SprintState; summary: Summary }
+export interface Sprint { id: string; name: string; goal: string; startDate: string | null; endDate: string | null; state: SprintState; summary: Summary }
 export interface TestRow { id: string; title: string; status: TestStatus; stepCount: number }
 export interface Step { id?: string; order?: number; action: string; expected: string }
 

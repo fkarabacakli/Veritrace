@@ -1,4 +1,4 @@
-import type { Role } from './api'
+import type { Project, Role } from './api'
 
 export type Perm = 'ManageProject' | 'ManageMembers' | 'ManageEpics' | 'ManageSprints' | 'WriteRequirements' | 'WriteTests' | 'RunTests'
 
@@ -15,3 +15,9 @@ export const ROLE_HELP: Record<Role, string> = {
   Analyst: 'Writes requirements and acceptance criteria',
   QA: 'Writes and runs test cases',
 }
+
+/** Role to use for write checks: an archived project is read-only for everyone. */
+export const writeRole = (p: Pick<Project, 'role' | 'isArchived'>): Role | undefined => (p.isArchived ? undefined : p.role)
+
+export const readOnlyReason = (p: Pick<Project, 'role' | 'isArchived'>) =>
+  p.isArchived ? 'This project is archived, so it is read-only.' : `Your role (${p.role}) can read this but not change it.`

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api, STATUS_LABEL, type Outcome, type Step, type TestStatus } from '../api'
 import { useApi, useProject } from '../hooks'
-import { can } from '../permissions'
+import { can, readOnlyReason, writeRole } from '../permissions'
 import { Badge, EmptyState, ErrorNote, Field, Section, Skeleton, useAction } from '../ui'
 import NotFound from './NotFound'
 
@@ -28,8 +28,8 @@ export default function TestPage() {
   if (test.error) return <NotFound />
   if (!test.data || !project) return <Skeleton rows={4} />
   const saved = test.data.steps
-  const editable = can(project.role, 'WriteTests')
-  const runnable = can(project.role, 'RunTests')
+  const editable = can(writeRole(project), 'WriteTests')
+  const runnable = can(writeRole(project), 'RunTests')
   const update = (i: number, patch: Partial<Step>) => setSteps(steps.map((s, j) => (j === i ? { ...s, ...patch } : s)))
   const move = (i: number, d: number) => {
     const j = i + d
@@ -77,7 +77,7 @@ export default function TestPage() {
               <button className="btn primary" disabled={saved.length === 0} onClick={submitRun}>Save result</button>
               <span className="ok-note" role="status">{saved_}</span>
             </div>
-          : <p className="muted" style={{ marginTop: 12 }}>Your role ({project.role}) can read results but not record them.</p>}
+          : <p className="muted" style={{ marginTop: 12 }}>{readOnlyReason(project)}</p>}
       </Section>
 
       <Section title="Steps" actions={editable && <button className="btn primary" onClick={save} disabled={!title.trim()}>Save steps</button>}>

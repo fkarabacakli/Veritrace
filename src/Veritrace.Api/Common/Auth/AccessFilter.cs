@@ -10,8 +10,9 @@ public static class AccessFilter
     /// <summary>
     /// Checks the caller's role in the project that owns the route resource.
     /// Not a member (or unknown id): 404, so project existence does not leak. Role too weak: 403.
+    /// Writes to an archived project: 409.
     /// </summary>
-    public static RouteHandlerBuilder Require(this RouteHandlerBuilder builder, Resource resource, Perm perm, string routeKey = "id") =>
+    public static RouteHandlerBuilder Require(this RouteHandlerBuilder builder, Resource resource, Perm perm, string routeKey = "id", bool allowWhenArchived = false) =>
         builder.AddEndpointFilter(async (ctx, next) =>
         {
             var http = ctx.HttpContext;
@@ -41,6 +42,11 @@ public static class AccessFilter
             if (role is null) return Results.NotFound();
             if (!Permissions.Allows(role.Value, perm))
                 return Results.Problem(statusCode: 403, title: "Your role cannot do this.");
+
+            // An archived project is read-only; only restoring it is allowed.
+            if (perm != Perm.Read && !allowWhenArchived
+                && await db.Projects.AnyAsync(p => p.Id == projectId && p.IsArchived, ct))
+                return Results.Problem(statusCode: 409, title: "This project is archived. Restore it to make changes.");
 
             return await next(ctx);
         });
