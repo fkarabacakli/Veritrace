@@ -9,18 +9,25 @@ export default function Projects() {
   const { data, error, reload } = useApi<Project[]>(`/projects?includeArchived=${showArchived}`)
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
+  const [showNew, setShowNew] = useState(false)
   const { error: actionError, run } = useAction()
 
   const create = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (await run(() => api('/projects', 'POST', { name, description }))) { setName(''); setDescription(''); reload() }
+    if (await run(() => api('/projects', 'POST', { name, description }))) { setName(''); setDescription(''); setShowNew(false); reload() }
   }
 
   return (
     <>
-      <h1>Projects</h1>
-      <p className="muted">Projects you are a member of. You become the manager of every project you create.</p>
+      <div className="row between">
+        <div>
+          <h1>Projects</h1>
+          <p className="muted">Projects you are a member of. You become the manager of every project you create.</p>
+        </div>
+        <button className="btn primary" aria-expanded={showNew} onClick={() => setShowNew(!showNew)}>{showNew ? 'Close form' : 'New project'}</button>
+      </div>
 
+      {showNew && (
       <Section title="New project">
         <form className="row" style={{ alignItems: 'flex-end' }} onSubmit={create}>
           <div className="grow"><Field label="Name"><input value={name} onChange={e => setName(e.target.value)} /></Field></div>
@@ -29,6 +36,7 @@ export default function Projects() {
         </form>
         <ErrorNote error={actionError} />
       </Section>
+      )}
 
       <Section title="Your projects" actions={
         <label className="row tight"><input type="checkbox" checked={showArchived} onChange={e => setShowArchived(e.target.checked)} /> Show archived</label>

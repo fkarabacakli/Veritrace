@@ -78,50 +78,21 @@ function RequirementsTab({ projectId, role, onChange }: { projectId: string; rol
   const [reqEpic, setReqEpic] = useState('')
   const [reqPriority, setReqPriority] = useState<Priority>('Medium')
   const [criteria, setCriteria] = useState('')
+  const [showNew, setShowNew] = useState(false)
   const canEpics = can(role, 'ManageEpics')
   const canReq = can(role, 'WriteRequirements')
   const refresh = () => { epics.reload(); reqs.reload(); onChange() }
 
   return (
     <>
-      <Section title="Epics">
-        {canEpics && (
-          <form className="row" onSubmit={async e => {
-            e.preventDefault()
-            if (await run(() => api(`/projects/${projectId}/epics`, 'POST', { name: epicName, priority: epicPriority }))) { setEpicName(''); refresh() }
-          }}>
-            <input className="grow" aria-label="New epic name" placeholder="New epic" value={epicName} onChange={e => setEpicName(e.target.value)} />
-            <PrioritySelect label="Epic priority" value={epicPriority} onChange={setEpicPriority} />
-            <button className="btn primary" disabled={!epicName.trim()}>Add epic</button>
-          </form>
-        )}
-        {!epics.data && <Skeleton rows={2} />}
-        {epics.data?.length === 0 && <EmptyState title="No epics yet">{canEpics ? 'Epics group requirements. Add the first one above.' : 'A manager creates epics.'}</EmptyState>}
-        {epics.data && epics.data.length > 0 && (
-          <div className="table-wrap"><table><tbody>
-            {epics.data.map(ep => (
-              <tr key={ep.id}>
-                <td><InlineEdit value={ep.name} disabled={!canEpics} onSave={async v => { await run(() => api(`/epics/${ep.id}`, 'PUT', { name: v, description: ep.description, priority: ep.priority })); refresh() }} /></td>
-                <td>{canEpics
-                  ? <PrioritySelect label={`Priority of ${ep.name}`} value={ep.priority} onChange={async p => { await run(() => api(`/epics/${ep.id}`, 'PUT', { name: ep.name, description: ep.description, priority: p })); refresh() }} />
-                  : <Badge value={ep.priority} />}</td>
-                <td className="muted">{plural(ep.requirementCount, 'requirement')}</td>
-                <td className="right">{canEpics && <ConfirmButton label="Delete" confirmLabel="Delete epic and requirements" onConfirm={async () => { await run(() => api(`/epics/${ep.id}`, 'DELETE')); refresh() }} />}</td>
-              </tr>
-            ))}
-          </tbody></table></div>
-        )}
-        <ErrorNote error={error ?? epics.error} />
-      </Section>
-
-      {canReq && (
+      {canReq && showNew && (
         <Section title="New requirement">
           <form onSubmit={async e => {
             e.preventDefault()
             const target = reqEpic || epics.data?.[0]?.id
             if (!target) return
             if (await run(() => api(`/epics/${target}/requirements`, 'POST', { title: reqTitle, acceptanceCriteria: criteria, priority: reqPriority }))) {
-              setReqTitle(''); setCriteria(''); refresh()
+              setReqTitle(''); setCriteria(''); setShowNew(false); refresh()
             }
           }}>
             <div className="row" style={{ alignItems: 'flex-end' }}>
@@ -138,7 +109,7 @@ function RequirementsTab({ projectId, role, onChange }: { projectId: string; rol
         </Section>
       )}
 
-      <Section title="Requirements">
+      <Section title="Requirements" actions={canReq && <button className="btn" aria-expanded={showNew} onClick={() => setShowNew(!showNew)}>{showNew ? 'Close form' : 'New requirement'}</button>}>
         <div className="row">
           <input aria-label="Search title" placeholder="Search title…" value={q} onChange={e => setQ(e.target.value)} />
           <select aria-label="Filter by epic" value={epicId} onChange={e => setEpicId(e.target.value)}>
@@ -169,6 +140,36 @@ function RequirementsTab({ projectId, role, onChange }: { projectId: string; rol
           </table></div>
         )}
       </Section>
+
+      <Section title="Epics">
+        {canEpics && (
+          <form className="row" onSubmit={async e => {
+            e.preventDefault()
+            if (await run(() => api(`/projects/${projectId}/epics`, 'POST', { name: epicName, priority: epicPriority }))) { setEpicName(''); refresh() }
+          }}>
+            <input className="grow" aria-label="New epic name" placeholder="New epic" value={epicName} onChange={e => setEpicName(e.target.value)} />
+            <PrioritySelect label="Epic priority" value={epicPriority} onChange={setEpicPriority} />
+            <button className="btn primary" disabled={!epicName.trim()}>Add epic</button>
+          </form>
+        )}
+        {!epics.data && <Skeleton rows={2} />}
+        {epics.data?.length === 0 && <EmptyState title="No epics yet">{canEpics ? 'Epics group requirements. Add the first one above.' : 'A manager creates epics.'}</EmptyState>}
+        {epics.data && epics.data.length > 0 && (
+          <div className="table-wrap"><table><tbody>
+            {epics.data.map(ep => (
+              <tr key={ep.id}>
+                <td><InlineEdit value={ep.name} disabled={!canEpics} onSave={async v => { await run(() => api(`/epics/${ep.id}`, 'PUT', { name: v, description: ep.description, priority: ep.priority })); refresh() }} /></td>
+                <td>{canEpics
+                  ? <PrioritySelect label={`Priority of ${ep.name}`} value={ep.priority} onChange={async p => { await run(() => api(`/epics/${ep.id}`, 'PUT', { name: ep.name, description: ep.description, priority: p })); refresh() }} />
+                  : <Badge value={ep.priority} />}</td>
+                <td className="muted">{plural(ep.requirementCount, 'requirement')}</td>
+                <td className="right">{canEpics && <ConfirmButton label="Delete" confirmLabel="Delete epic and requirements" onConfirm={async () => { await run(() => api(`/epics/${ep.id}`, 'DELETE')); refresh() }} />}</td>
+              </tr>
+            ))}
+          </tbody></table></div>
+        )}
+        <ErrorNote error={error ?? epics.error} />
+      </Section>
     </>
   )
 }
@@ -180,16 +181,23 @@ function SprintsTab({ projectId, role }: { projectId: string; role: Role }) {
   const [name, setName] = useState('')
   const [start, setStart] = useState('')
   const [end, setEnd] = useState('')
+  const [showNew, setShowNew] = useState(false)
   const canSprints = can(role, 'ManageSprints')
   const refresh = () => { sprints.reload(); reqs.reload() }
 
   return (
     <>
       {canSprints && (
+        <div className="row between" style={{ marginTop: 16 }}>
+          <span className="muted">Group requirements into sprints and follow their live status.</span>
+          <button className="btn" aria-expanded={showNew} onClick={() => setShowNew(!showNew)}>{showNew ? 'Close form' : 'New sprint'}</button>
+        </div>
+      )}
+      {canSprints && showNew && (
         <Section title="New sprint">
           <form className="row" style={{ alignItems: 'flex-end' }} onSubmit={async e => {
             e.preventDefault()
-            if (await run(() => api(`/projects/${projectId}/sprints`, 'POST', { name, startDate: start || null, endDate: end || null }))) { setName(''); setStart(''); setEnd(''); refresh() }
+            if (await run(() => api(`/projects/${projectId}/sprints`, 'POST', { name, startDate: start || null, endDate: end || null }))) { setName(''); setStart(''); setEnd(''); setShowNew(false); refresh() }
           }}>
             <div className="grow"><Field label="Name"><input value={name} onChange={e => setName(e.target.value)} /></Field></div>
             <Field label="Start"><input type="date" value={start} onChange={e => setStart(e.target.value)} /></Field>

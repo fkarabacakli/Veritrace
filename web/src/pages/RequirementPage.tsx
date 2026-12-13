@@ -30,6 +30,12 @@ export default function RequirementPage() {
   if (error) return <NotFound />
   if (!data || !project) return <Skeleton rows={4} />
   const r = data.requirement
+  const n = data.tests.length
+  const count = (st: string) => data.tests.filter(t => t.status === st).length
+  const why = n === 0 ? 'No tests yet, so it waits for tests.'
+    : count('Failed') > 0 ? `${count('Failed')} of ${n} tests failed.`
+    : count('Passed') === n ? `All ${n} tests passed.`
+    : `${count('NotRun')} of ${n} tests not run yet.`
   const editReq = can(project.role, 'WriteRequirements')
   const editTests = can(project.role, 'WriteTests')
 
@@ -37,29 +43,10 @@ export default function RequirementPage() {
     <>
       <div className="crumbs"><Link to="/">Projects</Link> / <Link to={`/projects/${projectId}`}>{project.name}</Link></div>
       <div className="title-row"><h1>{r.title}</h1><Badge value={r.status} /></div>
-      <p className="muted">Epic: {r.epicName}</p>
+      <p className="muted">Epic: {r.epicName}. {why}</p>
 
-      <Section title="Details">
-        <form onSubmit={async e => {
-          e.preventDefault()
-          if (await run(() => api(`/requirements/${r.id}`, 'PUT', { title, description, acceptanceCriteria: criteria, priority }))) reload()
-        }}>
-          <Field label="Title"><input value={title} disabled={!editReq} onChange={e => setTitle(e.target.value)} /></Field>
-          <Field label="Description"><textarea value={description} disabled={!editReq} onChange={e => setDescription(e.target.value)} /></Field>
-          <Field label="Acceptance criteria"><textarea value={criteria} disabled={!editReq} onChange={e => setCriteria(e.target.value)} /></Field>
-          <div className="row" style={{ marginTop: 14 }}>
-            <PrioritySelect value={priority} disabled={!editReq} onChange={setPriority} />
-            {editReq
-              ? <button className="btn primary" disabled={!title.trim()}>Save changes</button>
-              : <span className="muted">Your role ({project.role}) can read this requirement but not edit it.</span>}
-            {editReq && <ConfirmButton label="Delete requirement" confirmLabel="Delete" onConfirm={async () => {
-              if (await run(() => api(`/requirements/${r.id}`, 'DELETE'))) navigate(`/projects/${projectId}`)
-            }} />}
-          </div>
-        </form>
-        <ErrorNote error={actionError} />
-      </Section>
-
+      <div className="split">
+        <div>
       <Section title={`Test cases (${data.tests.length})`}>
         {editTests && (
           <form className="row" onSubmit={async e => {
@@ -86,6 +73,31 @@ export default function RequirementPage() {
           </tbody></table></div>
         )}
       </Section>
+        </div>
+        <div>
+      <Section title="Details">
+        <form onSubmit={async e => {
+          e.preventDefault()
+          if (await run(() => api(`/requirements/${r.id}`, 'PUT', { title, description, acceptanceCriteria: criteria, priority }))) reload()
+        }}>
+          <Field label="Title"><input value={title} readOnly={!editReq} onChange={e => setTitle(e.target.value)} /></Field>
+          <Field label="Description"><textarea value={description} readOnly={!editReq} onChange={e => setDescription(e.target.value)} /></Field>
+          <Field label="Acceptance criteria"><textarea value={criteria} readOnly={!editReq} onChange={e => setCriteria(e.target.value)} /></Field>
+          <div className="row" style={{ marginTop: 14 }}>
+            {editReq ? <PrioritySelect value={priority} onChange={setPriority} /> : <Badge value={priority} />}
+            {editReq
+              ? <button className="btn primary" disabled={!title.trim()}>Save changes</button>
+              : <span className="muted">Your role ({project.role}) can read this requirement but not edit it.</span>}
+            {editReq && <ConfirmButton label="Delete requirement" confirmLabel="Delete" onConfirm={async () => {
+              if (await run(() => api(`/requirements/${r.id}`, 'DELETE'))) navigate(`/projects/${projectId}`)
+            }} />}
+          </div>
+        </form>
+        <ErrorNote error={actionError} />
+      </Section>
+
+        </div>
+      </div>
     </>
   )
 }

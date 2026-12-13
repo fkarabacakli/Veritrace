@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { api, type Outcome, type Step, type TestStatus } from '../api'
+import { api, STATUS_LABEL, type Outcome, type Step, type TestStatus } from '../api'
 import { useApi, useProject } from '../hooks'
 import { can } from '../permissions'
 import { Badge, EmptyState, ErrorNote, Field, Section, Skeleton, useAction } from '../ui'
@@ -19,6 +19,7 @@ export default function TestPage() {
   const [steps, setSteps] = useState<Step[]>([])
   const [outcomes, setOutcomes] = useState<Record<string, Outcome>>({})
   const [notes, setNotes] = useState<Record<string, string>>({})
+  const [saved_, setSavedMsg] = useState<string | null>(null)
 
   useEffect(() => {
     if (test.data) { setTitle(test.data.title); setSteps(test.data.steps.map(s => ({ ...s }))) }
@@ -38,7 +39,11 @@ export default function TestPage() {
   const save = async () => { if (await run(() => api(`/tests/${testId}`, 'PUT', { title, description: test.data!.description, steps }))) test.reload() }
   const submitRun = async () => {
     const results = saved.map(s => ({ stepId: s.id, outcome: outcomes[s.id] ?? 'NotRun', note: notes[s.id] ?? '' }))
-    if (await run(() => api(`/tests/${testId}/runs`, 'POST', { results }))) { setOutcomes({}); setNotes({}); test.reload(); runs.reload() }
+    let status = ''
+    if (await run(async () => { status = (await api<{ status: string }>(`/tests/${testId}/runs`, 'POST', { results })).status })) {
+      setOutcomes({}); setNotes({}); test.reload(); runs.reload()
+      setSavedMsg(`Result saved. The test is now ${STATUS_LABEL[status]?.toLowerCase() ?? status}.`)
+    }
   }
 
   return (
@@ -47,32 +52,6 @@ export default function TestPage() {
         <Link to="/">Projects</Link> / <Link to={`/projects/${projectId}`}>{project.name}</Link> / <Link to={`/projects/${projectId}/requirements/${requirementId}`}>Requirement</Link>
       </div>
       <div className="title-row"><h1>{test.data.title}</h1><Badge value={test.data.status} /></div>
-
-      <Section title="Steps" actions={editable && <button className="btn primary" onClick={save} disabled={!title.trim()}>Save steps</button>}>
-        <Field label="Test title"><input value={title} disabled={!editable} onChange={e => setTitle(e.target.value)} /></Field>
-        {steps.length === 0 && <EmptyState title="No steps yet">{editable ? 'Add the first step below.' : 'QA adds the steps.'}</EmptyState>}
-        {steps.length > 0 && (
-          <div className="table-wrap"><table>
-            <thead><tr><th>#</th><th>Action</th><th>Expected result</th><th /></tr></thead>
-            <tbody>
-              {steps.map((s, i) => (
-                <tr key={s.id ?? `new-${i}`}>
-                  <td>{i + 1}</td>
-                  <td><input style={{ width: '100%' }} aria-label={`Action of step ${i + 1}`} disabled={!editable} value={s.action} onChange={e => update(i, { action: e.target.value })} /></td>
-                  <td><input style={{ width: '100%' }} aria-label={`Expected result of step ${i + 1}`} disabled={!editable} value={s.expected} onChange={e => update(i, { expected: e.target.value })} /></td>
-                  <td className="right">{editable && <>
-                    <button className="btn ghost" onClick={() => move(i, -1)} aria-label={`Move step ${i + 1} up`}>↑</button>
-                    <button className="btn ghost" onClick={() => move(i, 1)} aria-label={`Move step ${i + 1} down`}>↓</button>
-                    <button className="btn ghost danger" onClick={() => setSteps(steps.filter((_, j) => j !== i))}>Remove</button>
-                  </>}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table></div>
-        )}
-        {editable && <button className="btn" style={{ marginTop: 12 }} onClick={() => setSteps([...steps, { action: '', expected: '' }])}>Add step</button>}
-        <ErrorNote error={error} />
-      </Section>
 
       <Section title="Run this test">
         {saved.length === 0 && <EmptyState title="Nothing to run">Add and save steps first.</EmptyState>}
@@ -96,8 +75,37 @@ export default function TestPage() {
           </table></div>
         )}
         {runnable
-          ? <button className="btn primary" style={{ marginTop: 12 }} disabled={saved.length === 0} onClick={submitRun}>Save result</button>
+          ? <div className="row" style={{ marginTop: 12 }}>
+              <button className="btn primary" disabled={saved.length === 0} onClick={submitRun}>Save result</button>
+              <span className="ok-note" role="status">{saved_}</span>
+            </div>
           : <p className="muted" style={{ marginTop: 12 }}>Your role ({project.role}) can read results but not record them.</p>}
+      </Section>
+
+      <Section title="Steps" actions={editable && <button className="btn primary" onClick={save} disabled={!title.trim()}>Save steps</button>}>
+        <Field label="Test title"><input value={title} disabled={!editable} onChange={e => setTitle(e.target.value)} /></Field>
+        {steps.length === 0 && <EmptyState title="No steps yet">{editable ? 'Add the first step below.' : 'QA adds the steps.'}</EmptyState>}
+        {steps.length > 0 && (
+          <div className="table-wrap"><table>
+            <thead><tr><th>#</th><th>Action</th><th>Expected result</th><th /></tr></thead>
+            <tbody>
+              {steps.map((s, i) => (
+                <tr key={s.id ?? `new-${i}`}>
+                  <td>{i + 1}</td>
+                  <td><input style={{ width: '100%' }} aria-label={`Action of step ${i + 1}`} readOnly={!editable} value={s.action} onChange={e => update(i, { action: e.target.value })} /></td>
+                  <td><input style={{ width: '100%' }} aria-label={`Expected result of step ${i + 1}`} readOnly={!editable} value={s.expected} onChange={e => update(i, { expected: e.target.value })} /></td>
+                  <td className="right">{editable && <>
+                    <button className="btn ghost" onClick={() => move(i, -1)} aria-label={`Move step ${i + 1} up`}>↑</button>
+                    <button className="btn ghost" onClick={() => move(i, 1)} aria-label={`Move step ${i + 1} down`}>↓</button>
+                    <button className="btn ghost danger" onClick={() => setSteps(steps.filter((_, j) => j !== i))}>Remove</button>
+                  </>}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table></div>
+        )}
+        {editable && <button className="btn" style={{ marginTop: 12 }} onClick={() => setSteps([...steps, { action: '', expected: '' }])}>Add step</button>}
+        <ErrorNote error={error} />
       </Section>
 
       <Section title="Run history">
