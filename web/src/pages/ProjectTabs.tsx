@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useOutletContext } from 'react-router-dom'
-import { api, PRIORITIES, type Epic, type Member, type TestRow, type Priority, type Project, type Requirement, type ReqStatus, type Role, type Sprint, type SprintState } from '../api'
+import { api, PRIORITIES, type Summary, type Epic, type Member, type TestRow, type Priority, type Project, type Requirement, type ReqStatus, type Role, type Sprint, type SprintState } from '../api'
 import { useApi } from '../hooks'
 import { can, ROLE_HELP, writeRole } from '../permissions'
 import { Badge, ConfirmButton, EmptyState, ErrorNote, Field, InlineEdit, PrioritySelect, Section, Skeleton, SummaryBar, plural, useAction } from '../ui'
@@ -10,6 +10,10 @@ const closed = (s: Sprint) => s.state === 'Completed'
 export interface ProjectCtx { project: Project; reload: () => void; reloadSprints: () => void }
 const useCtx = () => useOutletContext<ProjectCtx>()
 
+export function OverviewPage() {
+  const { project } = useCtx()
+  return <><h1>Overview</h1><OverviewTab projectId={project.id} /></>
+}
 export function RequirementsPage() {
   const { project, reload } = useCtx()
   return <><h1>Requirements</h1><RequirementsTab projectId={project.id} role={writeRole(project)} onChange={reload} /></>
@@ -275,6 +279,83 @@ function TestsTab({ projectId, role }: { projectId: string; role: Role | undefin
                     ? t.requirements.map((r, i) => <span key={r.id}>{i > 0 && ', '}<Link to={`/projects/${projectId}/requirements/${r.id}`}>{r.title}</Link></span>)
                     : <span className="muted">No requirement yet</span>}</td>
                   <td>{t.stepCount}</td><td><Badge value={t.status} /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table></div>
+        )}
+      </Section>
+    </>
+  )
+}
+
+interface Dashboard {
+  counts: { epics: number; requirements: number; tests: number; sprints: number }
+  requirements: Summary
+  tests: { total: number; passed: number; failed: number; notRun: number }
+  gaps: { requirementsWithoutTests: number; testsWithoutRequirements: number }
+  activeSprints: { id: string; name: string; state: string; goal: string; endDate: string | null; summary: Summary }[]
+  recent: { id: string; executedAt: string; testCaseId: string; testTitle: string; executedBy: string | null; failed: number; passed: number }[]
+}
+
+function OverviewTab({ projectId }: { projectId: string }) {
+  // Polls so a result recorded by QA shows up here without a reload.
+  const { data: d, error } = useApi<Dashboard>(`/projects/${projectId}/dashboard`, 5000)
+  const base = `/projects/${projectId}`
+  if (error) return <ErrorNote error={error} />
+  if (!d) return <Skeleton rows={4} />
+  const empty = d.counts.requirements === 0
+
+  return (
+    <>
+      {empty && <EmptyState title="Nothing to show yet">Add epics and requirements first. The overview fills in as tests are written and run.</EmptyState>}
+      {!empty && (
+        <Section title="Requirement status" actions={<Link to={`${base}/requirements`}>All requirements</Link>}>
+          <SummaryBar s={d.requirements} />
+          <div className="row" style={{ marginTop: 10 }}>
+            <Badge value="Verified" /> <span>{d.requirements.verified}</span>
+            <Badge value="Failed" /> <span>{d.requirements.failed}</span>
+            <Badge value="WaitingForTests" /> <span>{d.requirements.waiting}</span>
+          </div>
+        </Section>
+      )}
+
+      <div className="split even">
+        <Section title="Test coverage" actions={<Link to={`${base}/tests`}>All tests</Link>}>
+          <dl className="facts">
+            <dt>Tests</dt><dd>{d.tests.total}</dd>
+            <dt>Passed</dt><dd>{d.tests.passed}</dd>
+            <dt>Failed</dt><dd>{d.tests.failed}</dd>
+            <dt>Not run</dt><dd>{d.tests.notRun}</dd>
+          </dl>
+          {d.gaps.requirementsWithoutTests > 0 && <p className="gap">{plural(d.gaps.requirementsWithoutTests, 'requirement')} without any test.</p>}
+          {d.gaps.testsWithoutRequirements > 0 && <p className="gap">{plural(d.gaps.testsWithoutRequirements, 'test')} not linked to a requirement.</p>}
+          {d.gaps.requirementsWithoutTests === 0 && d.gaps.testsWithoutRequirements === 0 && d.counts.requirements > 0 && <p className="muted">Every requirement has a test.</p>}
+        </Section>
+
+        <Section title="Open sprints" actions={<Link to={`${base}/sprints`}>All sprints</Link>}>
+          {d.activeSprints.length === 0 && <p className="muted">No planned or active sprint.</p>}
+          {d.activeSprints.map(s => (
+            <div key={s.id} className="sprint-line">
+              <div className="row between"><Link to={`${base}/sprints/${s.id}`}>{s.name}</Link><Badge value={s.state} /></div>
+              {s.goal && <small className="muted">{s.goal}</small>}
+              <SummaryBar s={s.summary} />
+            </div>
+          ))}
+        </Section>
+      </div>
+
+      <Section title="Recent test runs" actions={<Link to={`${base}/history`}>Full history</Link>}>
+        {d.recent.length === 0 && <EmptyState title="No runs yet">Results appear here after QA runs a test.</EmptyState>}
+        {d.recent.length > 0 && (
+          <div className="table-wrap"><table>
+            <thead><tr><th>When</th><th>Test</th><th>By</th><th>Result</th></tr></thead>
+            <tbody>
+              {d.recent.map(r => (
+                <tr key={r.id}>
+                  <td>{new Date(r.executedAt).toLocaleString()}</td>
+                  <td><Link to={`${base}/tests/${r.testCaseId}`}>{r.testTitle}</Link></td><td>{r.executedBy ?? '—'}</td>
+                  <td><Badge value={r.failed > 0 ? 'Failed' : 'Passed'} /></td>
                 </tr>
               ))}
             </tbody>

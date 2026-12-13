@@ -26,6 +26,19 @@ The session is a JWT (HS256, 7 days, no refresh token) in an HttpOnly, SameSite=
 Roles are per project: **Manager** (everything), **Analyst** (requirements), **QA** (test cases and runs).
 A user who is not a member gets 404, a member with too weak a role gets 403. Rules: `Common/Auth/Permissions.cs`.
 
+## Demo data (optional)
+If `DEMO_PASSWORD` is set, the first start creates three demo users that share that password, plus a sample project with
+epics, requirements, tests, two sprints and results:
+
+| Email | Role |
+|---|---|
+| `pm@veritrace.demo` | Manager |
+| `analyst@veritrace.demo` | Analyst |
+| `qa@veritrace.demo` | QA |
+
+Nothing is created when the variable is not set. The seed runs once; it does nothing if `pm@veritrace.demo` already exists.
+Demo accounts are for course evaluation only: do not reuse this pattern for real users.
+
 ## Stack
 - .NET 10, ASP.NET Core Minimal API, vertical slices (`Features/<Area>/`), EF Core + PostgreSQL
 - React + TypeScript (Vite) in `web/`, served by the API as static files (one service)
@@ -44,6 +57,7 @@ Tables are created on first start.
 |---|---|
 | `PORT` | listen port, default 8080 |
 | `DATABASE_URL` | `postgres://user:pass@host:port/db` or an Npgsql connection string |
+| `DEMO_PASSWORD` | optional; creates the demo users and sample project (see Demo data) |
 | `JWT_SECRET` | signing key for session tokens (32+ random characters). If unset, a random key is used and everyone is signed out on restart |
 
 No secrets are stored in the repo.

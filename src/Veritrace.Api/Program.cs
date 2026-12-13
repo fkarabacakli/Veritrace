@@ -69,7 +69,12 @@ var app = builder.Build();
 if (!string.IsNullOrWhiteSpace(databaseUrl))
 {
     using var scope = app.Services.CreateScope();
-    scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.EnsureCreated();
+    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    db.Database.EnsureCreated();
+
+    // Optional demo users and data, only when DEMO_PASSWORD is set.
+    var demoPassword = Environment.GetEnvironmentVariable("DEMO_PASSWORD");
+    if (!string.IsNullOrWhiteSpace(demoPassword)) await DemoSeed.RunAsync(db, demoPassword);
 }
 
 app.UseForwardedHeaders();
