@@ -80,6 +80,9 @@ export default function TestPage() {
       if (status === 'Failed') toast.error(msg); else toast.success(msg)
     }
   }
+  // Something to record: the form differs from the latest run (or, with no run yet, has any result).
+  const baseOf = (id: string) => latest?.results.find(r => r.testStepId === id)
+  const formChanged = saved.some(st => (outcomes[st.id] ?? 'NotRun') !== (baseOf(st.id)?.outcome ?? 'NotRun') || (notes[st.id] ?? '') !== (baseOf(st.id)?.note ?? ''))
   const markAll = (o: Outcome) => setOutcomes(Object.fromEntries(saved.map(s => [s.id, o])))
 
   return (
@@ -167,8 +170,8 @@ export default function TestPage() {
             )}
           {saved.length > 0 && (
             <div className="flex items-center justify-between gap-3 border-t bg-muted/30 px-4 py-3">
-              {runnable ? <span className="text-xs text-muted-foreground">Saving always records a new run. Steps left as Skip count as not run.</span> : <span className="text-xs text-muted-foreground">{readOnlyReason(project)}</span>}
-              {runnable && <Button onClick={submitRun}>Save result</Button>}
+              {runnable ? <span className="text-xs text-muted-foreground">Each save records a new run; earlier runs stay in the history. Steps left as Skip count as not run.</span> : <span className="text-xs text-muted-foreground">{readOnlyReason(project)}</span>}
+              {runnable && <Button onClick={submitRun} disabled={!formChanged} title={formChanged ? undefined : 'Change a result or note first'}>Record new run</Button>}
             </div>
           )}
         </Card>
