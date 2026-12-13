@@ -3,6 +3,7 @@ import { Link, useOutletContext } from 'react-router-dom'
 import { ArrowUpRight, FlaskConical, History as HistoryIcon, ListChecks, MoreHorizontal, Pencil, Plus, Search, Timer, Trash2, UserPlus, Users, X } from 'lucide-react'
 import { api, PRIORITIES, type Epic, type Member, type Priority, type Project, type Requirement, type ReqStatus, type Role, type Sprint, type SprintState, type Summary, type TestRow } from '../api'
 import { useApi } from '../hooks'
+import { useAuth } from '../auth'
 import { can, ROLE_HELP, writeRole } from '../permissions'
 import { Button } from '../components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card'
@@ -12,7 +13,7 @@ import { Input, Select, Textarea } from '../components/ui/input'
 import { Table, TBody, TD, TH, THead, TR } from '../components/ui/table'
 import { Badge, ConfirmButton, EmptyState, ErrorNote, Field, PageHeader, PriorityLabel, PrioritySelect, Skeleton, Stat, SummaryBar, plural, useAction } from '../ui'
 
-export interface ProjectCtx { project: Project; reload: () => void; reloadSprints: () => void }
+export interface ProjectCtx { project: Project; sprints: Sprint[] | null; reload: () => void; reloadSprints: () => void }
 const useCtx = () => useOutletContext<ProjectCtx>()
 const closed = (s: Sprint) => s.state === 'Completed'
 const fmtDate = (d: string) => new Date(d).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
@@ -552,6 +553,10 @@ export function MembersPage() {
   const manage = can(writeRole(project), 'ManageMembers')
   const members = useApi<Member[]>(`/projects/${project.id}/members`)
   const { error, run } = useAction()
+  const { user } = useAuth()
+  const managers = members.data?.filter(m => m.role === 'Manager').length ?? 0
+  // The server keeps at least one manager; the UI does not offer what it would refuse.
+  const soleManager = (m: Member) => m.role === 'Manager' && managers <= 1
   return (
     <>
       <PageHeader title="Members" description="Roles are per project. The server checks every change against them."
@@ -568,14 +573,14 @@ export function MembersPage() {
                   <TD>
                     <div className="flex items-center gap-3">
                       <span className="grid size-8 shrink-0 place-items-center rounded-full bg-muted text-xs font-semibold">{m.name.split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase()}</span>
-                      <div className="min-w-0"><div className="font-medium">{m.name}</div><div className="truncate text-xs text-muted-foreground">{m.email}</div></div>
+                      <div className="min-w-0"><div className="font-medium">{m.name}{m.userId === user?.id && <span className="ml-1.5 text-xs font-normal text-muted-foreground">(you)</span>}</div><div className="truncate text-xs text-muted-foreground">{m.email}</div></div>
                     </div>
                   </TD>
-                  <TD>{manage
+                  <TD>{manage && !soleManager(m)
                     ? <Select aria-label={`Role of ${m.name}`} value={m.role} onChange={async e => { await run(() => api(`/projects/${project.id}/members/${m.userId}`, 'PUT', { role: e.target.value })); members.reload() }}>
                         {(['Manager', 'Analyst', 'QA'] as Role[]).map(r => <option key={r}>{r}</option>)}</Select>
                     : <Badge value={m.role} />}</TD>
-                  <TD className="text-right">{manage && <ConfirmButton label="Remove" title={`Remove ${m.name}?`} description="They lose access to this project." confirmLabel="Remove member"
+                  <TD className="text-right">{manage && !soleManager(m) && m.userId !== user?.id && <ConfirmButton label="Remove" title={`Remove ${m.name}?`} description="They lose access to this project." confirmLabel="Remove member"
                     onConfirm={async () => { await run(() => api(`/projects/${project.id}/members/${m.userId}`, 'DELETE')); members.reload() }} />}</TD>
                 </TR>
               ))}

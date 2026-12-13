@@ -29,7 +29,9 @@ public class ProjectEndpoints : IEndpoint
                     TestCount = db.TestCases.Count(t => t.ProjectId == x.p.Id),
                     MemberCount = db.ProjectMembers.Count(pm => pm.ProjectId == x.p.Id),
                     ActiveSprint = db.Sprints.Where(s => s.ProjectId == x.p.Id && s.State == SprintState.Active)
-                        .OrderBy(s => s.StartDate).Select(s => s.Name).FirstOrDefault(),
+                        .OrderBy(s => s.StartDate).Select(s => new { s.Id, s.Name }).FirstOrDefault(),
+                    LastRunAt = db.TestRuns.Where(r => db.TestCases.Any(t => t.Id == r.TestCaseId && t.ProjectId == x.p.Id))
+                        .Max(r => (DateTime?)r.ExecutedAt),
                 })
                 .ToListAsync();
 
@@ -40,7 +42,7 @@ public class ProjectEndpoints : IEndpoint
 
             return rows.Select(r => new
             {
-                r.Id, r.Name, r.Description, r.IsArchived, r.CreatedAt, r.Role, r.EpicCount, r.TestCount, r.MemberCount, r.ActiveSprint,
+                r.Id, r.Name, r.Description, r.IsArchived, r.CreatedAt, r.Role, r.EpicCount, r.TestCount, r.MemberCount, r.ActiveSprint, r.LastRunAt,
                 RequirementCount = byProject.TryGetValue(r.Id, out var sum) ? sum.Total : 0,
                 Summary = byProject.GetValueOrDefault(r.Id) ?? new SprintSummary(0, 0, 0, 0),
             });

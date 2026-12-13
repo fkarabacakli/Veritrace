@@ -36,6 +36,7 @@ export default function TestPage() {
   const [steps, setSteps] = useState<Step[]>([])
   const [outcomes, setOutcomes] = useState<Record<string, Outcome>>({})
   const [notes, setNotes] = useState<Record<string, string>>({})
+  const [chosenTab, setTab] = useState<'run' | 'steps' | null>(null)
 
   useEffect(() => {
     if (test.data) { setTitle(test.data.title); setSteps(test.data.steps.map(s => ({ ...s }))) }
@@ -48,6 +49,8 @@ export default function TestPage() {
   const editable = can(writeRole(project), 'WriteTests')
   const runnable = can(writeRole(project), 'RunTests')
   const linkable = (projectReqs.data ?? []).filter(r => !t.requirements.some(x => x.id === r.id))
+  // QA lands on Run; an empty test opens on Steps so it can be written first.
+  const tab = chosenTab ?? (runnable && saved.length > 0 ? 'run' : 'steps')
   const stepsDirty = title !== t.title || JSON.stringify(steps.map(s => [s.id, s.action, s.expected])) !== JSON.stringify(saved.map(s => [s.id, s.action, s.expected]))
 
   const update = (i: number, patch: Partial<Step>) => setSteps(steps.map((s, j) => (j === i ? { ...s, ...patch } : s)))
@@ -91,17 +94,28 @@ export default function TestPage() {
                   : <span className="w-1" />}
               </span>
             ))}
-            {editable && linkable.length > 0 && (
-              <Select aria-label="Link a requirement" value="" onChange={async e => {
+            {editable && (
+              <Select aria-label="Link a requirement" value="" disabled={!projectReqs.data || linkable.length === 0} onChange={async e => {
                 if (e.target.value) { await run(() => api(`/tests/${testId}/requirements/${e.target.value}`, 'POST')); test.reload() }
               }}>
-                <option value="">+ Link requirement…</option>
+                <option value="">{!projectReqs.data ? 'Loading…' : linkable.length === 0 ? 'All requirements linked' : '+ Link requirement…'}</option>
                 {linkable.map(r => <option key={r.id} value={r.id}>{r.title}</option>)}
               </Select>
             )}
           </CardContent>
         </Card>
 
+        <div role="tablist" aria-label="Test sections" className="flex gap-1 border-b">
+          {([['run', 'Run', runs.data?.length], ['steps', 'Steps', saved.length]] as const).map(([key, label, n]) => (
+            <button key={key} role="tab" aria-selected={tab === key} onClick={() => setTab(key)}
+              className={cn('-mb-px flex items-center gap-2 border-b-2 px-3 py-2 text-sm font-medium transition-colors',
+                tab === key ? 'border-foreground text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground')}>
+              {label}{n !== undefined && <span className="rounded bg-muted px-1.5 text-2xs tabular text-muted-foreground">{n}</span>}
+            </button>
+          ))}
+        </div>
+
+        {tab === 'run' && <>
         <Card>
           <CardHeader>
             <div><CardTitle>Run this test</CardTitle><CardDescription>Mark each step, then save the result</CardDescription></div>
@@ -149,6 +163,28 @@ export default function TestPage() {
         </Card>
 
         <Card>
+          <CardHeader><CardTitle>Run history</CardTitle></CardHeader>
+          {runs.data?.length === 0 && <CardContent><p className="text-sm text-muted-foreground">Not run yet.</p></CardContent>}
+          {runs.data && runs.data.length > 0 && (
+            <Table>
+              <TBody>
+                {runs.data.map(r => {
+                  const failedNotes = r.results.filter(x => x.outcome === 'Failed').map(x => x.note).filter(Boolean)
+                  return (
+                    <TR key={r.id}>
+                      <TD className="w-48 whitespace-nowrap text-muted-foreground tabular">{new Date(r.executedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</TD>
+                      <TD className="w-28"><Badge value={r.status} /></TD>
+                      <TD className="text-muted-foreground">{failedNotes.join(' · ')}</TD>
+                    </TR>
+                  )
+                })}
+              </TBody>
+            </Table>
+          )}
+        </Card>
+        </>}
+        {tab === 'steps' && <>
+        <Card>
           <CardHeader>
             <div><CardTitle>Steps</CardTitle><CardDescription>Ordered actions and their expected results</CardDescription></div>
             {editable && <Button onClick={save} disabled={!title.trim() || !stepsDirty}>Save steps</Button>}
@@ -185,27 +221,7 @@ export default function TestPage() {
             <ErrorNote error={error} />
           </CardContent>
         </Card>
-
-        <Card>
-          <CardHeader><CardTitle>Run history</CardTitle></CardHeader>
-          {runs.data?.length === 0 && <CardContent><p className="text-sm text-muted-foreground">Not run yet.</p></CardContent>}
-          {runs.data && runs.data.length > 0 && (
-            <Table>
-              <TBody>
-                {runs.data.map(r => {
-                  const failedNotes = r.results.filter(x => x.outcome === 'Failed').map(x => x.note).filter(Boolean)
-                  return (
-                    <TR key={r.id}>
-                      <TD className="w-44 text-muted-foreground tabular">{new Date(r.executedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</TD>
-                      <TD className="w-28"><Badge value={r.status} /></TD>
-                      <TD className="text-muted-foreground">{failedNotes.join(' · ')}</TD>
-                    </TR>
-                  )
-                })}
-              </TBody>
-            </Table>
-          )}
-        </Card>
+        </>}
       </div>
     </>
   )

@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
-import { Navigate, Outlet, Route, Routes, useLocation, useMatch } from 'react-router-dom'
+import { Link, Navigate, Outlet, Route, Routes, useLocation, useMatch } from 'react-router-dom'
 import * as D from '@radix-ui/react-dialog'
 import { Menu } from 'lucide-react'
 import { Toaster } from 'sonner'
 import type { Project, Sprint } from './api'
 import { RequireAuth } from './auth'
-import { Sidebar } from './components/Sidebar'
+import { Sidebar, UserMenu } from './components/Sidebar'
 import { Button } from './components/ui/button'
 import { useApi } from './hooks'
 import { Logo } from './ui'
@@ -19,7 +19,7 @@ import Login from './pages/Login'
 import Register from './pages/Register'
 import NotFound from './pages/NotFound'
 
-export interface ShellCtx { project: Project | null; projectError: string | null; reloadProject: () => void; reloadSprints: () => void }
+export interface ShellCtx { project: Project | null; projectError: string | null; sprints: Sprint[] | null; reloadProject: () => void; reloadSprints: () => void }
 
 function Shell() {
   const projectId = useMatch('/projects/:projectId/*')?.params.projectId
@@ -30,12 +30,27 @@ function Shell() {
   useEffect(() => { window.scrollTo(0, 0) }, [pathname])
 
   const current = projectId && project.data?.id === projectId ? project.data : null
-  const ctx: ShellCtx = { project: current, projectError: projectId ? project.error : null, reloadProject: project.reload, reloadSprints: sprints.reload }
+  const ctx: ShellCtx = { project: current, projectError: projectId ? project.error : null, sprints: current ? sprints.data : null, reloadProject: project.reload, reloadSprints: sprints.reload }
+
+  // Outside a project: a light top bar and centred content. Inside a project: the sidebar.
+  if (!projectId) return (
+    <div className="min-h-screen">
+      <header className="sticky top-0 z-20 border-b bg-background/85 backdrop-blur">
+        <div className="mx-auto flex h-14 max-w-6xl items-center gap-2 px-4 sm:px-6">
+          <Link to="/" className="flex items-center gap-2 rounded-md focus-visible:ring-2 focus-visible:ring-ring"><Logo size={22} /><span className="text-[15px] font-semibold tracking-tight">Veritrace</span></Link>
+          <span className="flex-1" />
+          <UserMenu variant="compact" />
+        </div>
+      </header>
+      <main className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 lg:py-12"><Outlet context={ctx} /></main>
+      <Toaster position="bottom-right" toastOptions={{ className: 'text-sm' }} />
+    </div>
+  )
 
   return (
     <div className="min-h-screen lg:pl-60">
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 border-r border-sidebar-border bg-sidebar lg:block">
-        <Sidebar project={current} sprints={current ? sprints.data : null} />
+        {current ? <Sidebar project={current} sprints={sprints.data} /> : <div className="p-4"><div className="h-10 animate-pulse rounded-md bg-muted" /></div>}
       </aside>
 
       <header className="sticky top-0 z-20 flex h-12 items-center gap-2 border-b bg-background/90 px-3 backdrop-blur lg:hidden">
@@ -45,12 +60,12 @@ function Shell() {
             <D.Overlay className="fixed inset-0 z-40 bg-black/40 data-[state=open]:animate-fade-in" />
             <D.Content className="fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] border-r bg-sidebar shadow-pop focus:outline-none">
               <D.Title className="sr-only">Navigation</D.Title>
-              <D.Description className="sr-only">Main navigation</D.Description>
-              <Sidebar project={current} sprints={current ? sprints.data : null} onNavigate={() => setMenuOpen(false)} />
+              <D.Description className="sr-only">Project navigation</D.Description>
+              {current && <Sidebar project={current} sprints={sprints.data} onNavigate={() => setMenuOpen(false)} />}
             </D.Content>
           </D.Portal>
         </D.Root>
-        <Logo size={20} /><span className="font-semibold">Veritrace</span>
+        <span className="truncate font-semibold">{current?.name ?? 'Veritrace'}</span>
       </header>
 
       <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-10 lg:py-10">

@@ -9,7 +9,7 @@ export interface User { id: string; name: string; email: string }
 export interface Member { userId: string; name: string; email: string; role: Role }
 export interface Project { id: string; name: string; description: string; isArchived: boolean; epicCount: number; requirementCount: number; role: Role }
 /** Extra numbers the project list returns for its cards. */
-export interface ProjectCard extends Project { testCount: number; memberCount: number; activeSprint: string | null; summary: Summary; createdAt: string }
+export interface ProjectCard extends Project { testCount: number; memberCount: number; activeSprint: { id: string; name: string } | null; lastRunAt: string | null; summary: Summary; createdAt: string }
 export interface Epic { id: string; projectId: string; name: string; description: string; priority: Priority; requirementCount: number }
 export interface Requirement {
   id: string; epicId: string; epicName: string; sprintId: string | null; title: string; description: string
