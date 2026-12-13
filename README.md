@@ -32,11 +32,11 @@ epics, requirements, tests, two sprints and results:
 
 | Email | Role |
 |---|---|
-| `pm@veritrace.demo` | Manager |
-| `analyst@veritrace.demo` | Analyst |
-| `qa@veritrace.demo` | QA |
+| `manager@veritrace.app` | Manager |
+| `analyst@veritrace.app` | Analyst |
+| `qa@veritrace.app` | QA |
 
-They sign in with the normal form and the shared password; there are no one-click shortcuts. Nothing is created when the variable is not set. The seed runs once; it does nothing if `pm@veritrace.demo` already exists.
+They sign in with the normal form and the shared password; there are no one-click shortcuts. Nothing is created when the variable is not set. The seed runs once; it does nothing if `manager@veritrace.app` already exists.
 Demo accounts are for course evaluation only: do not reuse this pattern for real users.
 
 ## Stack

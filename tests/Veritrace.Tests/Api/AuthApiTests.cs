@@ -1,4 +1,5 @@
 using System.Net;
+using Veritrace.Api.Common;
 
 namespace Veritrace.Tests.Api;
 
@@ -63,12 +64,12 @@ public class AuthApiTests(ApiFixture fx)
         // These endpoints used to exist; the sign-in page has no shortcut buttons any more.
         var anon = fx.Anonymous();
         Assert.Equal(HttpStatusCode.NotFound, (await anon.Get("/auth/demo")).Status);
-        Assert.Equal(HttpStatusCode.NotFound, (await anon.Post("/auth/demo-login", new { email = "pm@veritrace.demo" })).Status);
+        Assert.Equal(HttpStatusCode.NotFound, (await anon.Post("/auth/demo-login", new { email = DemoSeed.ManagerEmail })).Status);
     }
 
     [PostgresFact] public async Task Demo_accounts_do_not_exist_without_demo_password()
     {
-        var (status, _) = await fx.Anonymous().Post("/auth/login", new { email = "pm@veritrace.demo", password = "anything-at-all" });
+        var (status, _) = await fx.Anonymous().Post("/auth/login", new { email = DemoSeed.ManagerEmail, password = "anything-at-all" });
         Assert.Equal(HttpStatusCode.Unauthorized, status);
     }
 
@@ -77,13 +78,13 @@ public class AuthApiTests(ApiFixture fx)
         var factory = await fx.StartAsync("Demo-Password-1");
         Caller NewCaller() => new(factory.CreateClient(new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactoryClientOptions { HandleCookies = true }), "");
 
-        foreach (var email in new[] { "pm@veritrace.demo", "analyst@veritrace.demo", "qa@veritrace.demo" })
+        foreach (var email in DemoSeed.Emails)
         {
             Assert.Equal(HttpStatusCode.Unauthorized, (await NewCaller().Post("/auth/login", new { email, password = "wrong-password" })).Status);
             Assert.Equal(HttpStatusCode.OK, (await NewCaller().Post("/auth/login", new { email, password = "Demo-Password-1" })).Status);
         }
         var qa = NewCaller();
-        await qa.Post("/auth/login", new { email = "qa@veritrace.demo", password = "Demo-Password-1" });
+        await qa.Post("/auth/login", new { email = DemoSeed.QaEmail, password = "Demo-Password-1" });
         Assert.Single((await qa.Get("/projects")).Body!.AsArray());          // the seeded sample project
         Assert.Equal(HttpStatusCode.NotFound, (await NewCaller().Get("/auth/demo")).Status);   // still no shortcut
     }

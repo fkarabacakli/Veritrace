@@ -10,9 +10,9 @@ namespace Veritrace.Api.Common;
 /// </summary>
 public static class DemoSeed
 {
-    public const string ManagerEmail = "pm@veritrace.demo";
-    public const string AnalystEmail = "analyst@veritrace.demo";
-    public const string QaEmail = "qa@veritrace.demo";
+    public const string ManagerEmail = "manager@veritrace.app";
+    public const string AnalystEmail = "analyst@veritrace.app";
+    public const string QaEmail = "qa@veritrace.app";
     public static readonly string[] Emails = [ManagerEmail, AnalystEmail, QaEmail];
 
     public static async Task RunAsync(AppDbContext db, string password)
