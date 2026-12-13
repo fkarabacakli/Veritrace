@@ -35,7 +35,7 @@ public static class DemoSeed
         Epic Epic(string name, Priority p) { var e = new Epic { ProjectId = project.Id, Name = name, Priority = p }; db.Epics.Add(e); return e; }
         Requirement Req(Epic e, string title, string criteria, Priority p, Sprint? s = null)
         {
-            var r = new Requirement { EpicId = e.Id, Title = title, AcceptanceCriteria = criteria, Priority = p, SprintId = s?.Id };
+            var r = new Requirement { EpicId = e.Id, Number = ++project.RequirementSeq, Title = title, AcceptanceCriteria = criteria, Priority = p, SprintId = s?.Id };
             db.Requirements.Add(r); return r;
         }
 
@@ -58,7 +58,7 @@ public static class DemoSeed
 
         TestCase Test(string title, params (string action, string expected)[] steps)
         {
-            var t = new TestCase { ProjectId = project.Id, Title = title };
+            var t = new TestCase { ProjectId = project.Id, Number = ++project.TestSeq, Title = title };
             var i = 1;
             foreach (var (a, e) in steps) t.Steps.Add(new TestStep { Order = i++, Action = a, Expected = e });
             db.TestCases.Add(t); return t;

@@ -16,7 +16,7 @@ public class TestCaseEndpoints : IEndpoint
         app.MapGet("/api/projects/{projectId:guid}/tests", async (AppDbContext db, Guid projectId) =>
             (await db.TestCases.Where(t => t.ProjectId == projectId)
                 .Include(t => t.Steps).Include(t => t.Runs).ThenInclude(r => r.Results).Include(t => t.Requirements)
-                .AsSplitQuery().OrderBy(t => t.Title).ToListAsync())
+                .AsSplitQuery().OrderBy(t => t.Number).ToListAsync())
             .Select(Summary))
             .Require(Resource.Project, Perm.Read, "projectId");
 
@@ -24,7 +24,7 @@ public class TestCaseEndpoints : IEndpoint
         app.MapGet("/api/requirements/{requirementId:guid}/tests", async (AppDbContext db, Guid requirementId) =>
             (await db.TestCases.Where(t => t.Requirements.Any(r => r.Id == requirementId))
                 .Include(t => t.Steps).Include(t => t.Runs).ThenInclude(r => r.Results).Include(t => t.Requirements)
-                .AsSplitQuery().OrderBy(t => t.Title).ToListAsync())
+                .AsSplitQuery().OrderBy(t => t.Number).ToListAsync())
             .Select(Summary))
             .Require(Resource.Requirement, Perm.Read, "requirementId");
 
@@ -34,8 +34,8 @@ public class TestCaseEndpoints : IEndpoint
                 .Include(t => t.Runs).ThenInclude(r => r.Results).AsSplitQuery().FirstOrDefaultAsync(t => t.Id == id);
             return t is null ? Results.NotFound() : Results.Ok(new
             {
-                t.Id, t.ProjectId, t.Title, t.Description, Status = StatusRules.ForTestCase(t),
-                Requirements = t.Requirements.OrderBy(r => r.Title).Select(r => new { r.Id, r.Title }),
+                t.Id, t.Number, t.ProjectId, t.Title, t.Description, Status = StatusRules.ForTestCase(t),
+                Requirements = t.Requirements.OrderBy(r => r.Number).Select(r => new { r.Id, r.Number, r.Title }),
                 Steps = t.Steps.OrderBy(s => s.Order).Select(s => new { s.Id, s.Order, s.Action, s.Expected })
             });
         }).Require(Resource.TestCase, Perm.Read);
@@ -46,19 +46,19 @@ public class TestCaseEndpoints : IEndpoint
             if (string.IsNullOrWhiteSpace(input.Title)) return Support.Invalid("title", "Title is required.");
             var req = await db.Requirements.Include(r => r.Epic).FirstOrDefaultAsync(r => r.Id == requirementId);
             if (req is null) return Results.NotFound();
-            var t = new TestCase { ProjectId = req.Epic!.ProjectId, Title = input.Title.Trim(), Description = input.Description?.Trim() ?? "" };
+            var t = new TestCase { ProjectId = req.Epic!.ProjectId, Number = await Sequences.NextTest(db, req.Epic!.ProjectId), Title = input.Title.Trim(), Description = input.Description?.Trim() ?? "" };
             t.Requirements.Add(req);
             ApplySteps(db, t, input.Steps);
             db.TestCases.Add(t);
             await db.SaveChangesAsync();
-            return Results.Created($"/api/tests/{t.Id}", new { t.Id, t.Title });
+            return Results.Created($"/api/tests/{t.Id}", new { t.Id, t.Number, t.Title });
         }).Require(Resource.Requirement, Perm.WriteTests, "requirementId");
 
         // Create inside a project, optionally covering requirements of that project.
         app.MapPost("/api/projects/{projectId:guid}/tests", async (AppDbContext db, Guid projectId, TestCaseInput input) =>
         {
             if (string.IsNullOrWhiteSpace(input.Title)) return Support.Invalid("title", "Title is required.");
-            var t = new TestCase { ProjectId = projectId, Title = input.Title.Trim(), Description = input.Description?.Trim() ?? "" };
+            var t = new TestCase { ProjectId = projectId, Number = await Sequences.NextTest(db, projectId), Title = input.Title.Trim(), Description = input.Description?.Trim() ?? "" };
             if (input.RequirementIds is { Count: > 0 } ids)
             {
                 var reqs = await db.Requirements.Where(r => ids.Contains(r.Id) && r.Epic!.ProjectId == projectId).ToListAsync();
@@ -68,7 +68,7 @@ public class TestCaseEndpoints : IEndpoint
             ApplySteps(db, t, input.Steps);
             db.TestCases.Add(t);
             await db.SaveChangesAsync();
-            return Results.Created($"/api/tests/{t.Id}", new { t.Id, t.Title });
+            return Results.Created($"/api/tests/{t.Id}", new { t.Id, t.Number, t.Title });
         }).Require(Resource.Project, Perm.WriteTests, "projectId");
 
         // Steps keep their ids when the client sends them, so past results stay attached.
@@ -112,13 +112,13 @@ public class TestCaseEndpoints : IEndpoint
         {
             var src = await db.TestCases.Include(t => t.Steps).Include(t => t.Requirements).FirstOrDefaultAsync(t => t.Id == id);
             if (src is null) return Results.NotFound();
-            var copy = new TestCase { ProjectId = src.ProjectId, Title = $"{src.Title} (copy)", Description = src.Description };
+            var copy = new TestCase { ProjectId = src.ProjectId, Number = await Sequences.NextTest(db, src.ProjectId), Title = $"{src.Title} (copy)", Description = src.Description };
             copy.Requirements.AddRange(src.Requirements);
             foreach (var s in src.Steps.OrderBy(s => s.Order))
                 copy.Steps.Add(new TestStep { Order = s.Order, Action = s.Action, Expected = s.Expected });
             db.TestCases.Add(copy);
             await db.SaveChangesAsync();
-            return Results.Created($"/api/tests/{copy.Id}", new { copy.Id, copy.Title });
+            return Results.Created($"/api/tests/{copy.Id}", new { copy.Id, copy.Number, copy.Title });
         }).Require(Resource.TestCase, Perm.WriteTests);
 
         app.MapDelete("/api/tests/{id:guid}", async (AppDbContext db, Guid id) =>
@@ -128,8 +128,8 @@ public class TestCaseEndpoints : IEndpoint
 
     static object Summary(TestCase t) => new
     {
-        t.Id, t.Title, Status = StatusRules.ForTestCase(t), StepCount = t.Steps.Count,
-        Requirements = t.Requirements.OrderBy(r => r.Title).Select(r => new { r.Id, r.Title }),
+        t.Id, t.Number, t.Title, Status = StatusRules.ForTestCase(t), StepCount = t.Steps.Count,
+        Requirements = t.Requirements.OrderBy(r => r.Number).Select(r => new { r.Id, r.Number, r.Title }),
     };
 
     static void ApplySteps(AppDbContext db, TestCase t, List<StepInput>? steps)

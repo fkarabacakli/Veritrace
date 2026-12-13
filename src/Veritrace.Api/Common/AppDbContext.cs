@@ -22,6 +22,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         b.Entity<Sprint>().HasOne<Project>().WithMany(p => p.Sprints).HasForeignKey(s => s.ProjectId).OnDelete(DeleteBehavior.Cascade);
         b.Entity<Requirement>().HasOne(r => r.Epic).WithMany(e => e.Requirements).HasForeignKey(r => r.EpicId).OnDelete(DeleteBehavior.Cascade);
         b.Entity<Requirement>().HasOne<Sprint>().WithMany(s => s.Requirements).HasForeignKey(r => r.SprintId).OnDelete(DeleteBehavior.SetNull);
+        b.Entity<TestCase>().HasIndex(t => new { t.ProjectId, t.Number }).IsUnique();
         b.Entity<TestCase>().HasOne<Project>().WithMany().HasForeignKey(t => t.ProjectId).OnDelete(DeleteBehavior.Cascade);
         b.Entity<Requirement>().HasMany(r => r.TestCases).WithMany(t => t.Requirements).UsingEntity<RequirementTest>(
             j => j.HasOne<TestCase>().WithMany().HasForeignKey(x => x.TestCaseId).OnDelete(DeleteBehavior.Cascade),

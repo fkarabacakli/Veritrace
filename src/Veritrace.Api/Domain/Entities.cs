@@ -29,6 +29,9 @@ public class Project
     public required string Name { get; set; }
     public string Description { get; set; } = "";
     public bool IsArchived { get; set; }
+    /// <summary>Last number handed out for REQ-n and TEST-n in this project.</summary>
+    public int RequirementSeq { get; set; }
+    public int TestSeq { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public List<Epic> Epics { get; set; } = [];
     public List<Sprint> Sprints { get; set; } = [];
@@ -49,6 +52,8 @@ public class Requirement
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid EpicId { get; set; }
     public Guid? SprintId { get; set; }
+    /// <summary>Short key within the project: REQ-{Number}.</summary>
+    public int Number { get; set; }
     public required string Title { get; set; }
     public string Description { get; set; } = "";
     public string AcceptanceCriteria { get; set; } = "";
@@ -75,6 +80,8 @@ public class TestCase
 {
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid ProjectId { get; set; }
+    /// <summary>Short key within the project: TEST-{Number}.</summary>
+    public int Number { get; set; }
     public List<Requirement> Requirements { get; set; } = [];
     public required string Title { get; set; }
     public string Description { get; set; } = "";

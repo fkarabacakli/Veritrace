@@ -19,9 +19,15 @@ public class RequirementEndpoints : IEndpoint
             if (epicId is { } e) query = query.Where(r => r.EpicId == e);
             if (sprintId is { } s) query = query.Where(r => r.SprintId == s);
             if (priority is { } p) query = query.Where(r => r.Priority == p);
-            if (!string.IsNullOrWhiteSpace(q)) query = query.Where(r => EF.Functions.ILike(r.Title, $"%{q.Trim()}%"));
+            if (!string.IsNullOrWhiteSpace(q))
+            {
+                // "REQ-12", "req12" or "12" also find the requirement by its key.
+                var key = System.Text.RegularExpressions.Regex.Match(q.Trim(), @"^(?:req-?)?(\d{1,9})$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+                var number = key.Success ? int.Parse(key.Groups[1].Value) : -1;
+                query = query.Where(r => r.Number == number || EF.Functions.ILike(r.Title, $"%{q.Trim()}%"));
+            }
 
-            var list = await query.WithTestGraph().OrderBy(r => r.Epic!.Name).ThenBy(r => r.Title).ToListAsync();
+            var list = await query.WithTestGraph().OrderBy(r => r.Number).ToListAsync();
             var dtos = list.Select(r => r.ToDto());
             if (status is { } st) dtos = dtos.Where(d => d.Status == st);
             return dtos.ToList();
@@ -32,21 +38,23 @@ public class RequirementEndpoints : IEndpoint
                 is { } r ? Results.Ok(new
                 {
                     Requirement = r.ToDto(),
-                    Tests = r.TestCases.Select(t => new { t.Id, t.Title, Status = StatusRules.ForTestCase(t), StepCount = t.Steps.Count })
+                    Tests = r.TestCases.OrderBy(t => t.Number).Select(t => new { t.Id, t.Number, t.Title, Status = StatusRules.ForTestCase(t), StepCount = t.Steps.Count })
                 }) : Results.NotFound())
             .Require(Resource.Requirement, Perm.Read);
 
         app.MapPost("/api/epics/{epicId:guid}/requirements", async (AppDbContext db, Guid epicId, RequirementInput input) =>
         {
             if (string.IsNullOrWhiteSpace(input.Title)) return Support.Invalid("title", "Title is required.");
-            if (!await db.Epics.AnyAsync(e => e.Id == epicId)) return Results.NotFound();
+            var epic = await db.Epics.FirstOrDefaultAsync(e => e.Id == epicId);
+            if (epic is null) return Results.NotFound();
             var r = new Requirement
             {
-                EpicId = epicId, Title = input.Title.Trim(), Description = input.Description?.Trim() ?? "",
+                EpicId = epicId, Number = await Sequences.NextRequirement(db, epic.ProjectId), Title = input.Title.Trim(), Description = input.Description?.Trim() ?? "",
                 AcceptanceCriteria = input.AcceptanceCriteria?.Trim() ?? "", Priority = input.Priority ?? Priority.Medium
             };
             db.Requirements.Add(r);
             await db.SaveChangesAsync();
+            r.Epic = epic;
             return Results.Created($"/api/requirements/{r.Id}", r.ToDto());
         }).Require(Resource.Epic, Perm.WriteRequirements, "epicId");
 

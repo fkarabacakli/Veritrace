@@ -55,6 +55,7 @@ public class ExecutionEndpoints : IEndpoint
                     r.Id, r.ExecutedAt, r.TestCaseId,
                     ExecutedBy = db.Users.Where(u => u.Id == r.ExecutedByUserId).Select(u => u.Name).FirstOrDefault(),
                     TestTitle = db.TestCases.Where(t => t.Id == r.TestCaseId).Select(t => t.Title).First(),
+                    TestNumber = db.TestCases.Where(t => t.Id == r.TestCaseId).Select(t => t.Number).First(),
                     Failed = r.Results.Count(x => x.Outcome == StepOutcome.Failed),
                     Passed = r.Results.Count(x => x.Outcome == StepOutcome.Passed)
                 }).ToListAsync())

@@ -15,12 +15,12 @@ public static class Support
         Results.ValidationProblem(new Dictionary<string, string[]> { [field] = [message] });
 }
 
-public record RequirementDto(Guid Id, Guid EpicId, string EpicName, Guid? SprintId, string Title, string Description,
+public record RequirementDto(Guid Id, int Number, Guid EpicId, string EpicName, Guid? SprintId, string Title, string Description,
     string AcceptanceCriteria, Priority Priority, RequirementStatus Status, int TestCount, DateTime UpdatedAt);
 
 public static class Mapping
 {
     public static RequirementDto ToDto(this Requirement r) =>
-        new(r.Id, r.EpicId, r.Epic?.Name ?? "", r.SprintId, r.Title, r.Description, r.AcceptanceCriteria,
+        new(r.Id, r.Number, r.EpicId, r.Epic?.Name ?? "", r.SprintId, r.Title, r.Description, r.AcceptanceCriteria,
             r.Priority, StatusRules.ForRequirement(r), r.TestCases.Count, r.UpdatedAt);
 }

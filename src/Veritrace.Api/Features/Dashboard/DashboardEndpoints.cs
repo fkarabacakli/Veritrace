@@ -31,6 +31,7 @@ public class DashboardEndpoints : IEndpoint
                 {
                     r.Id, r.ExecutedAt, r.TestCaseId,
                     TestTitle = db.TestCases.Where(t => t.Id == r.TestCaseId).Select(t => t.Title).First(),
+                    TestNumber = db.TestCases.Where(t => t.Id == r.TestCaseId).Select(t => t.Number).First(),
                     ExecutedBy = db.Users.Where(u => u.Id == r.ExecutedByUserId).Select(u => u.Name).FirstOrDefault(),
                     Failed = r.Results.Count(x => x.Outcome == StepOutcome.Failed),
                     Passed = r.Results.Count(x => x.Outcome == StepOutcome.Passed),

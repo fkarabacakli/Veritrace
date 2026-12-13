@@ -70,6 +70,12 @@ namespace Veritrace.Api.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<int>("RequirementSeq")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("TestSeq")
+                        .HasColumnType("integer");
+
                     b.HasKey("Id");
 
                     b.ToTable("Projects");
@@ -110,6 +116,9 @@ namespace Veritrace.Api.Migrations
 
                     b.Property<Guid>("EpicId")
                         .HasColumnType("uuid");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("integer");
 
                     b.Property<string>("Priority")
                         .IsRequired()
@@ -222,6 +231,9 @@ namespace Veritrace.Api.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<int>("Number")
+                        .HasColumnType("integer");
+
                     b.Property<Guid>("ProjectId")
                         .HasColumnType("uuid");
 
@@ -231,7 +243,8 @@ namespace Veritrace.Api.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ProjectId");
+                    b.HasIndex("ProjectId", "Number")
+                        .IsUnique();
 
                     b.ToTable("TestCases");
                 });
