@@ -118,6 +118,11 @@ main.wide { max-width: none; padding: 0; }
   .content { padding: 16px 12px 72px; }
 }
 
+/* chips: linked requirements */
+.chip { display: inline-flex; align-items: center; gap: 4px; background: var(--accent-soft); border-radius: 99px; padding: 2px 4px 2px 12px; font-size: var(--t-sm); }
+.chip-x { border: none; background: none; color: var(--muted); cursor: pointer; font-size: 16px; line-height: 1; width: 24px; height: 24px; border-radius: 50%; }
+.chip-x:hover { background: var(--bad-soft); color: var(--bad); }
+
 /* two columns on wide screens: primary content left, secondary right */
 .split { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); align-items: start; }
 @media (min-width: 980px) { .split { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); } }

@@ -2,7 +2,7 @@ import { Link, Navigate, Outlet, Route, Routes, useMatch } from 'react-router-do
 import { RequireAuth, useAuth } from './auth'
 import Projects from './pages/Projects'
 import ProjectLayout from './pages/ProjectLayout'
-import { HistoryPage, MembersPage, RequirementsPage, SprintsPage } from './pages/ProjectTabs'
+import { HistoryPage, MembersPage, RequirementsPage, SprintsPage, TestsPage } from './pages/ProjectTabs'
 import RequirementPage from './pages/RequirementPage'
 import TestPage from './pages/TestPage'
 import BoardPage from './pages/BoardPage'
@@ -40,7 +40,8 @@ export default function App() {
           <Route index element={<Navigate to="requirements" replace />} />
           <Route path="requirements" element={<RequirementsPage />} />
           <Route path="requirements/:requirementId" element={<RequirementPage />} />
-          <Route path="requirements/:requirementId/tests/:testId" element={<TestPage />} />
+          <Route path="tests" element={<TestsPage />} />
+          <Route path="tests/:testId" element={<TestPage />} />
           <Route path="sprints" element={<SprintsPage />} />
           <Route path="sprints/:sprintId" element={<BoardPage />} />
           <Route path="history" element={<HistoryPage />} />

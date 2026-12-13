@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api, type Priority, type Requirement, type TestRow } from '../api'
 import { useApi, useProject } from '../hooks'
 import { can, readOnlyReason, writeRole } from '../permissions'
-import { Badge, ConfirmButton, EmptyState, ErrorNote, Field, PrioritySelect, Section, Skeleton, useAction } from '../ui'
+import { Badge, ConfirmButton, EmptyState, ErrorNote, Field, PrioritySelect, Section, Skeleton, plural, useAction } from '../ui'
 import NotFound from './NotFound'
 
 interface Detail { requirement: Requirement; tests: TestRow[] }
@@ -13,6 +13,7 @@ export default function RequirementPage() {
   const navigate = useNavigate()
   const { data: project } = useProject(projectId)
   const { data, error, reload } = useApi<Detail>(`/requirements/${requirementId}`)
+  const allTests = useApi<TestRow[]>(`/projects/${projectId}/tests`)
   const { error: actionError, run } = useAction()
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
@@ -36,6 +37,7 @@ export default function RequirementPage() {
     : count('Failed') > 0 ? `${count('Failed')} of ${n} tests failed.`
     : count('Passed') === n ? `All ${n} tests passed.`
     : `${count('NotRun')} of ${n} tests not run yet.`
+  const linkable = (allTests.data ?? []).filter(t => !data.tests.some(x => x.id === t.id))
   const editReq = can(writeRole(project), 'WriteRequirements')
   const editTests = can(writeRole(project), 'WriteTests')
 
@@ -47,26 +49,34 @@ export default function RequirementPage() {
 
       <div className="split">
         <div>
-      <Section title={`Test cases (${data.tests.length})`}>
+      <Section title={`Tests covering this requirement (${data.tests.length})`}>
         {editTests && (
           <form className="row" onSubmit={async e => {
             e.preventDefault()
-            if (await run(() => api(`/requirements/${r.id}/tests`, 'POST', { title: testTitle, steps: [] }))) { setTestTitle(''); reload() }
+            if (await run(() => api(`/requirements/${r.id}/tests`, 'POST', { title: testTitle, steps: [] }))) { setTestTitle(''); reload(); allTests.reload() }
           }}>
-            <input className="grow" aria-label="New test case title" placeholder="New test case title" value={testTitle} onChange={e => setTestTitle(e.target.value)} />
-            <button className="btn primary" disabled={!testTitle.trim()}>Add test</button>
+            <input className="grow" aria-label="New test title" placeholder="New test title" value={testTitle} onChange={e => setTestTitle(e.target.value)} />
+            <button className="btn primary" disabled={!testTitle.trim()}>Create test</button>
           </form>
+        )}
+        {editTests && linkable.length > 0 && (
+          <select style={{ marginTop: 12 }} aria-label="Link an existing test" value="" onChange={async e => {
+            if (e.target.value) { await run(() => api(`/tests/${e.target.value}/requirements/${r.id}`, 'POST')); reload(); allTests.reload() }
+          }}>
+            <option value="">Link an existing test…</option>
+            {linkable.map(t => <option key={t.id} value={t.id}>{t.title}</option>)}
+          </select>
         )}
         {data.tests.length === 0 && <EmptyState title="No tests yet">The requirement stays “waiting for tests” until tests exist and pass.{editTests ? '' : ' QA adds them.'}</EmptyState>}
         {data.tests.length > 0 && (
           <div className="table-wrap"><table><tbody>
             {data.tests.map(t => (
               <tr key={t.id}>
-                <td><Link to={`/projects/${projectId}/requirements/${r.id}/tests/${t.id}`}>{t.title}</Link></td>
-                <td className="muted">{t.stepCount} steps</td><td><Badge value={t.status} /></td>
+                <td><Link to={`/projects/${projectId}/tests/${t.id}`}>{t.title}</Link></td>
+                <td className="muted">{plural(t.stepCount, 'step')}</td><td><Badge value={t.status} /></td>
                 <td className="right">{editTests && <>
-                  <button className="btn ghost" onClick={async () => { await run(() => api(`/tests/${t.id}/copy`, 'POST')); reload() }}>Copy</button>
-                  <ConfirmButton label="Delete" onConfirm={async () => { await run(() => api(`/tests/${t.id}`, 'DELETE')); reload() }} />
+                  <button className="btn ghost" onClick={async () => { await run(() => api(`/tests/${t.id}/copy`, 'POST')); reload(); allTests.reload() }}>Copy</button>
+                  <ConfirmButton label="Unlink" confirmLabel="Unlink test" onConfirm={async () => { await run(() => api(`/tests/${t.id}/requirements/${r.id}`, 'DELETE')); reload(); allTests.reload() }} />
                 </>}</td>
               </tr>
             ))}

@@ -15,7 +15,8 @@ export interface Requirement {
 }
 export interface Summary { total: number; verified: number; failed: number; waiting: number }
 export interface Sprint { id: string; name: string; goal: string; startDate: string | null; endDate: string | null; state: SprintState; summary: Summary }
-export interface TestRow { id: string; title: string; status: TestStatus; stepCount: number }
+export interface ReqRef { id: string; title: string }
+export interface TestRow { id: string; title: string; status: TestStatus; stepCount: number; requirements?: ReqRef[] }
 export interface Step { id?: string; order?: number; action: string; expected: string }
 
 export class ApiError extends Error {

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useOutletContext } from 'react-router-dom'
-import { api, PRIORITIES, type Epic, type Member, type Priority, type Project, type Requirement, type ReqStatus, type Role, type Sprint, type SprintState } from '../api'
+import { api, PRIORITIES, type Epic, type Member, type TestRow, type Priority, type Project, type Requirement, type ReqStatus, type Role, type Sprint, type SprintState } from '../api'
 import { useApi } from '../hooks'
 import { can, ROLE_HELP, writeRole } from '../permissions'
 import { Badge, ConfirmButton, EmptyState, ErrorNote, Field, InlineEdit, PrioritySelect, Section, Skeleton, SummaryBar, plural, useAction } from '../ui'
@@ -17,6 +17,10 @@ export function RequirementsPage() {
 export function SprintsPage() {
   const { project, reloadSprints } = useCtx()
   return <><h1>Sprints</h1><SprintsTab projectId={project.id} role={writeRole(project)} onChange={reloadSprints} /></>
+}
+export function TestsPage() {
+  const { project } = useCtx()
+  return <><h1>Tests</h1><TestsTab projectId={project.id} role={writeRole(project)} /></>
 }
 export function HistoryPage() {
   const { project } = useCtx()
@@ -219,6 +223,64 @@ function SprintsTab({ projectId, role, onChange }: { projectId: string; role: Ro
           </Section>
         )
       })}
+    </>
+  )
+}
+
+function TestsTab({ projectId, role }: { projectId: string; role: Role | undefined }) {
+  const tests = useApi<TestRow[]>(`/projects/${projectId}/tests`)
+  const reqs = useApi<Requirement[]>(`/projects/${projectId}/requirements`)
+  const { error, run } = useAction()
+  const [showNew, setShowNew] = useState(false)
+  const [title, setTitle] = useState('')
+  const [covers, setCovers] = useState('')
+  const canTests = can(role, 'WriteTests')
+
+  return (
+    <>
+      {canTests && (
+        <div className="row between" style={{ marginTop: 16 }}>
+          <span className="muted">A test can cover several requirements. Its result counts for each of them.</span>
+          <button className="btn" aria-expanded={showNew} onClick={() => setShowNew(!showNew)}>{showNew ? 'Close form' : 'New test'}</button>
+        </div>
+      )}
+      {canTests && showNew && (
+        <Section title="New test">
+          <form className="row" style={{ alignItems: 'flex-end' }} onSubmit={async e => {
+            e.preventDefault()
+            if (await run(() => api(`/projects/${projectId}/tests`, 'POST', { title, requirementIds: covers ? [covers] : [] }))) { setTitle(''); setCovers(''); setShowNew(false); tests.reload() }
+          }}>
+            <div className="grow"><Field label="Title"><input value={title} onChange={e => setTitle(e.target.value)} /></Field></div>
+            <Field label="Covers requirement (optional)">
+              <select value={covers} onChange={e => setCovers(e.target.value)}>
+                <option value="">None yet</option>{reqs.data?.map(r => <option key={r.id} value={r.id}>{r.title}</option>)}
+              </select>
+            </Field>
+            <button className="btn primary" disabled={!title.trim()}>Create test</button>
+          </form>
+        </Section>
+      )}
+      <Section title="All tests">
+        <ErrorNote error={error ?? tests.error} />
+        {!tests.data && !tests.error && <Skeleton />}
+        {tests.data?.length === 0 && <EmptyState title="No tests yet">{canTests ? 'Create a test, then link it to the requirements it covers.' : 'QA writes the tests.'}</EmptyState>}
+        {tests.data && tests.data.length > 0 && (
+          <div className="table-wrap"><table>
+            <thead><tr><th>Test</th><th>Covers</th><th>Steps</th><th>Status</th></tr></thead>
+            <tbody>
+              {tests.data.map(t => (
+                <tr key={t.id}>
+                  <td><Link to={`/projects/${projectId}/tests/${t.id}`}>{t.title}</Link></td>
+                  <td>{t.requirements?.length
+                    ? t.requirements.map((r, i) => <span key={r.id}>{i > 0 && ', '}<Link to={`/projects/${projectId}/requirements/${r.id}`}>{r.title}</Link></span>)
+                    : <span className="muted">No requirement yet</span>}</td>
+                  <td>{t.stepCount}</td><td><Badge value={t.status} /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table></div>
+        )}
+      </Section>
     </>
   )
 }

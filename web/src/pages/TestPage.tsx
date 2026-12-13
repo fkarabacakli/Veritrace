@@ -1,19 +1,21 @@
 import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
-import { api, STATUS_LABEL, type Outcome, type Step, type TestStatus } from '../api'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { api, STATUS_LABEL, type Outcome, type ReqRef, type Requirement, type Step, type TestStatus } from '../api'
 import { useApi, useProject } from '../hooks'
 import { can, readOnlyReason, writeRole } from '../permissions'
-import { Badge, EmptyState, ErrorNote, Field, Section, Skeleton, useAction } from '../ui'
+import { Badge, ConfirmButton, EmptyState, ErrorNote, Field, Section, Skeleton, useAction } from '../ui'
 import NotFound from './NotFound'
 
-interface TestDetail { id: string; title: string; description: string; status: TestStatus; steps: (Step & { id: string })[] }
+interface TestDetail { id: string; title: string; description: string; status: TestStatus; requirements: ReqRef[]; steps: (Step & { id: string })[] }
 interface Run { id: string; executedAt: string; status: TestStatus; results: { testStepId: string; outcome: Outcome; note: string }[] }
 
 export default function TestPage() {
-  const { projectId, requirementId, testId } = useParams()
+  const { projectId, testId } = useParams()
+  const navigate = useNavigate()
   const { data: project } = useProject(projectId)
   const test = useApi<TestDetail>(`/tests/${testId}`)
   const runs = useApi<Run[]>(`/tests/${testId}/runs`)
+  const projectReqs = useApi<Requirement[]>(`/projects/${projectId}/requirements`)
   const { error, run } = useAction()
   const [title, setTitle] = useState('')
   const [steps, setSteps] = useState<Step[]>([])
@@ -28,6 +30,7 @@ export default function TestPage() {
   if (test.error) return <NotFound />
   if (!test.data || !project) return <Skeleton rows={4} />
   const saved = test.data.steps
+  const linkable = (projectReqs.data ?? []).filter(r => !test.data!.requirements.some(x => x.id === r.id))
   const editable = can(writeRole(project), 'WriteTests')
   const runnable = can(writeRole(project), 'RunTests')
   const update = (i: number, patch: Partial<Step>) => setSteps(steps.map((s, j) => (j === i ? { ...s, ...patch } : s)))
@@ -48,8 +51,28 @@ export default function TestPage() {
 
   return (
     <>
-      <div className="crumbs"><Link to={`/projects/${projectId}/requirements/${requirementId}`}>← Requirement</Link></div>
+      <div className="crumbs"><Link to={`/projects/${projectId}/tests`}>← Tests</Link></div>
       <div className="title-row"><h1>{test.data.title}</h1><Badge value={test.data.status} /></div>
+
+      <Section title="Requirements this test covers">
+        {test.data.requirements.length === 0 && <p className="muted">Not linked to any requirement yet. Its result will not count anywhere until it is.</p>}
+        <div className="row">
+          {test.data.requirements.map(r => (
+            <span key={r.id} className="chip">
+              <Link to={`/projects/${projectId}/requirements/${r.id}`}>{r.title}</Link>
+              {editable && <button className="chip-x" aria-label={`Unlink ${r.title}`} onClick={async () => { await run(() => api(`/tests/${testId}/requirements/${r.id}`, 'DELETE')); test.reload() }}>×</button>}
+            </span>
+          ))}
+        </div>
+        {editable && linkable.length > 0 && (
+          <select style={{ marginTop: 12 }} aria-label="Link a requirement" value="" onChange={async e => {
+            if (e.target.value) { await run(() => api(`/tests/${testId}/requirements/${e.target.value}`, 'POST')); test.reload() }
+          }}>
+            <option value="">Link a requirement…</option>
+            {linkable.map(r => <option key={r.id} value={r.id}>{r.title}</option>)}
+          </select>
+        )}
+      </Section>
 
       <Section title="Run this test">
         {saved.length === 0 && <EmptyState title="Nothing to run">Add and save steps first.</EmptyState>}
@@ -80,7 +103,7 @@ export default function TestPage() {
           : <p className="muted" style={{ marginTop: 12 }}>{readOnlyReason(project)}</p>}
       </Section>
 
-      <Section title="Steps" actions={editable && <button className="btn primary" onClick={save} disabled={!title.trim()}>Save steps</button>}>
+      <Section title="Steps" actions={editable && <div className="row"><ConfirmButton label="Delete test" confirmLabel="Delete test" onConfirm={async () => { if (await run(() => api(`/tests/${testId}`, 'DELETE'))) navigate(`/projects/${projectId}/tests`) }} /><button className="btn primary" onClick={save} disabled={!title.trim()}>Save steps</button></div>}>
         <Field label="Test title"><input value={title} disabled={!editable} onChange={e => setTitle(e.target.value)} /></Field>
         {steps.length === 0 && <EmptyState title="No steps yet">{editable ? 'Add the first step below.' : 'QA adds the steps.'}</EmptyState>}
         {steps.length > 0 && (

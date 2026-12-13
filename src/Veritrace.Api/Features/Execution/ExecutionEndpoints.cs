@@ -48,7 +48,7 @@ public class ExecutionEndpoints : IEndpoint
         // Project-wide recent activity.
         app.MapGet("/api/projects/{projectId:guid}/history", async (AppDbContext db, Guid projectId, int? take) =>
             await db.TestRuns
-                .Where(r => db.TestCases.Any(t => t.Id == r.TestCaseId && db.Requirements.Any(q => q.Id == t.RequirementId && q.Epic!.ProjectId == projectId)))
+                .Where(r => db.TestCases.Any(t => t.Id == r.TestCaseId && t.ProjectId == projectId))
                 .OrderByDescending(r => r.ExecutedAt).Take(Math.Clamp(take ?? 50, 1, 200))
                 .Select(r => new
                 {

@@ -27,10 +27,7 @@ public static class AccessFilter
                 Resource.Project => id,
                 Resource.Epic => await db.Epics.Where(e => e.Id == id).Select(e => (Guid?)e.ProjectId).FirstOrDefaultAsync(ct),
                 Resource.Requirement => await db.Requirements.Where(r => r.Id == id).Select(r => (Guid?)r.Epic!.ProjectId).FirstOrDefaultAsync(ct),
-                Resource.TestCase => await db.TestCases
-                    .Where(t => t.Id == id)
-                    .Select(t => (Guid?)db.Requirements.Where(r => r.Id == t.RequirementId).Select(r => r.Epic!.ProjectId).FirstOrDefault())
-                    .FirstOrDefaultAsync(ct),
+                Resource.TestCase => await db.TestCases.Where(t => t.Id == id).Select(t => (Guid?)t.ProjectId).FirstOrDefaultAsync(ct),
                 Resource.Sprint => await db.Sprints.Where(s => s.Id == id).Select(s => (Guid?)s.ProjectId).FirstOrDefaultAsync(ct),
                 _ => null,
             };

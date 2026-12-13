@@ -49,6 +49,7 @@ export default function ProjectLayout() {
 
         <nav aria-label="Project" className="side-nav">
           <NavLink to={`${base}/requirements`}>Requirements <span className="count">{project.requirementCount}</span></NavLink>
+          <NavLink to={`${base}/tests`}>Tests</NavLink>
           <NavLink to={`${base}/sprints`} end>Sprints <span className="count">{sprints.data?.length ?? ''}</span></NavLink>
           {sprints.data && sprints.data.length > 0 && (
             <div className="side-sub" aria-label="Sprint boards">

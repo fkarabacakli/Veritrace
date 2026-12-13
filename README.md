@@ -17,7 +17,8 @@ Epic → requirement → test case → step → result. When QA records a result
 | any test of a requirement failed | requirement failed |
 | some tests not run | requirement waiting for tests |
 
-The test status comes from the **latest run**. The rules live in `src/Veritrace.Api/Domain/StatusRules.cs` and are covered by `tests/Veritrace.Tests`.
+The test status comes from the **latest run**. A test case can cover several requirements; its result counts for each of them.
+Archived projects and completed sprints are read-only (the API answers 409). The rules live in `src/Veritrace.Api/Domain/StatusRules.cs` and are covered by `tests/Veritrace.Tests`.
 
 ## Login and roles
 Own email + password login (the platform has no SSO). Passwords: PBKDF2-SHA256, 210k iterations, random salt.

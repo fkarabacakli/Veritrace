@@ -70,14 +70,22 @@ public class Sprint
     public List<Requirement> Requirements { get; set; } = [];
 }
 
+/// <summary>A test case belongs to a project and may cover several requirements.</summary>
 public class TestCase
 {
     public Guid Id { get; set; } = Guid.NewGuid();
-    public Guid RequirementId { get; set; }
+    public Guid ProjectId { get; set; }
+    public List<Requirement> Requirements { get; set; } = [];
     public required string Title { get; set; }
     public string Description { get; set; } = "";
     public List<TestStep> Steps { get; set; } = [];
     public List<TestRun> Runs { get; set; } = [];
+}
+
+public class RequirementTest
+{
+    public Guid RequirementId { get; set; }
+    public Guid TestCaseId { get; set; }
 }
 
 public class TestStep

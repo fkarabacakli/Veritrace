@@ -22,7 +22,11 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         b.Entity<Sprint>().HasOne<Project>().WithMany(p => p.Sprints).HasForeignKey(s => s.ProjectId).OnDelete(DeleteBehavior.Cascade);
         b.Entity<Requirement>().HasOne(r => r.Epic).WithMany(e => e.Requirements).HasForeignKey(r => r.EpicId).OnDelete(DeleteBehavior.Cascade);
         b.Entity<Requirement>().HasOne<Sprint>().WithMany(s => s.Requirements).HasForeignKey(r => r.SprintId).OnDelete(DeleteBehavior.SetNull);
-        b.Entity<TestCase>().HasOne<Requirement>().WithMany(r => r.TestCases).HasForeignKey(t => t.RequirementId).OnDelete(DeleteBehavior.Cascade);
+        b.Entity<TestCase>().HasOne<Project>().WithMany().HasForeignKey(t => t.ProjectId).OnDelete(DeleteBehavior.Cascade);
+        b.Entity<Requirement>().HasMany(r => r.TestCases).WithMany(t => t.Requirements).UsingEntity<RequirementTest>(
+            j => j.HasOne<TestCase>().WithMany().HasForeignKey(x => x.TestCaseId).OnDelete(DeleteBehavior.Cascade),
+            j => j.HasOne<Requirement>().WithMany().HasForeignKey(x => x.RequirementId).OnDelete(DeleteBehavior.Cascade),
+            j => { j.HasKey(x => new { x.RequirementId, x.TestCaseId }); j.ToTable("RequirementTests"); });
         b.Entity<TestStep>().HasOne<TestCase>().WithMany(t => t.Steps).HasForeignKey(s => s.TestCaseId).OnDelete(DeleteBehavior.Cascade);
         b.Entity<TestRun>().HasOne<TestCase>().WithMany(t => t.Runs).HasForeignKey(r => r.TestCaseId).OnDelete(DeleteBehavior.Cascade);
         b.Entity<StepResult>().HasOne<TestRun>().WithMany(r => r.Results).HasForeignKey(s => s.TestRunId).OnDelete(DeleteBehavior.Cascade);
