@@ -8,3 +8,4 @@ node_modules/
 src/Veritrace.Api/wwwroot/
 .claude/
 !.env.example
+.idea/

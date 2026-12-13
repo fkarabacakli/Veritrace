@@ -36,7 +36,7 @@ epics, requirements, tests, two sprints and results:
 | `analyst@veritrace.demo` | Analyst |
 | `qa@veritrace.demo` | QA |
 
-With demo data enabled, the sign-in page also shows one-click buttons for these three accounts (the server signs the session itself, no password is sent to the browser). Nothing is created, and no buttons appear, when the variable is not set. The seed runs once; it does nothing if `pm@veritrace.demo` already exists.
+They sign in with the normal form and the shared password; there are no one-click shortcuts. Nothing is created when the variable is not set. The seed runs once; it does nothing if `pm@veritrace.demo` already exists.
 Demo accounts are for course evaluation only: do not reuse this pattern for real users.
 
 ## Stack

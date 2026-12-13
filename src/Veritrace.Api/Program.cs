@@ -64,7 +64,6 @@ builder.Services.Configure<ForwardedHeadersOptions>(o =>
 });
 
 builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter()));
-builder.Services.AddSingleton(new Veritrace.Api.Features.Auth.DemoOptions(!string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("DEMO_PASSWORD"))));
 builder.Services.AddEndpoints();
 
 var app = builder.Build();
